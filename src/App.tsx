@@ -108,7 +108,9 @@ export default function App() {
   });
   const [history, setHistory] = useState<BrowserHistoryItem[]>([]);
   const [downloads, setDownloads] = useState<BrowserDownloadItem[]>([]);
-  const [aiSidebarOpen, setAiSidebarOpen] = useState(true);
+  const [aiSidebarOpen, setAiSidebarOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : false,
+  );
 
   // Public authorised directory sources
   const [sources, setSources] = useState<AuthorisedDataSource[]>([]);
@@ -559,7 +561,7 @@ export default function App() {
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#F7F8FA] text-[#0F172A] dark:bg-[#0B0F17] dark:text-[#F1F5F9]">
+    <div className="flex h-[100dvh] w-full overflow-hidden bg-[#F7F8FA] text-[#0F172A] dark:bg-[#0B0F17] dark:text-[#F1F5F9]">
       {view === 'browser' && (
         <>
           <BrowserShell
@@ -588,9 +590,18 @@ export default function App() {
             }}
             onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
             onToggleAiSidebar={() => setAiSidebarOpen((o) => !o)}
-            onOpenDashboard={handleOpenDashboard}
-            onOpenAdmin={() => setView('admin')}
-            onOpenAuth={() => setAuthModalOpen(true)}
+            onOpenDashboard={(sec) => {
+              if (typeof window !== 'undefined' && window.innerWidth < 1024) setAiSidebarOpen(false);
+              handleOpenDashboard(sec);
+            }}
+            onOpenAdmin={() => {
+              if (typeof window !== 'undefined' && window.innerWidth < 1024) setAiSidebarOpen(false);
+              setView('admin');
+            }}
+            onOpenAuth={() => {
+              if (typeof window !== 'undefined' && window.innerWidth < 1024) setAiSidebarOpen(false);
+              setAuthModalOpen(true);
+            }}
             onAnalyzeCurrentPage={() => void handleAnalyzeCurrentPage()}
             onRunNetworkAnalysis={() => void handleRunNetworkAnalysis()}
             onQuickPrompt={(prompt) => {
@@ -621,8 +632,14 @@ export default function App() {
             onSelectConversation={handleSelectConversation}
             onRunNetworkAnalysis={() => void handleRunNetworkAnalysis()}
             onAnalyzeCurrentPage={(customText) => void handleAnalyzeCurrentPage(customText)}
-            onOpenDashboard={handleOpenDashboard}
-            onOpenAuth={() => setAuthModalOpen(true)}
+            onOpenDashboard={(sec) => {
+              if (typeof window !== 'undefined' && window.innerWidth < 1024) setAiSidebarOpen(false);
+              handleOpenDashboard(sec);
+            }}
+            onOpenAuth={() => {
+              if (typeof window !== 'undefined' && window.innerWidth < 1024) setAiSidebarOpen(false);
+              setAuthModalOpen(true);
+            }}
           />
         </>
       )}

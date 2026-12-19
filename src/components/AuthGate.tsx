@@ -187,14 +187,14 @@ export function AuthGate({ initialMode = 'register', onAuthenticated, onClose }:
   const ss = String(secondsLeft % 60).padStart(2, '0');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
-      <div className="relative grid w-full max-w-4xl grid-cols-1 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl md:grid-cols-12 dark:border-slate-800 dark:bg-[#111827]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-3 sm:p-4 backdrop-blur-sm">
+      <div className="relative grid max-h-[92dvh] w-full max-w-4xl grid-cols-1 overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl md:grid-cols-12 md:overflow-hidden dark:border-slate-800 dark:bg-[#111827]">
         {onClose && (
           <button
             type="button"
             onClick={onClose}
             aria-label="Close authentication modal"
-            className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="absolute right-3 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-lg bg-white/90 text-slate-600 shadow-xs transition-colors hover:bg-slate-100 hover:text-slate-900 dark:bg-slate-800/90 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>

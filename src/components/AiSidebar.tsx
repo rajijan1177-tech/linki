@@ -62,15 +62,22 @@ export function AiSidebar(props: AiSidebarProps) {
   };
 
   return (
-    <aside className="flex w-[360px] shrink-0 flex-col border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111827]">
-      {/* Header */}
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 px-4 dark:border-slate-800">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-          <span className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-            AI Assistant
-          </span>
-        </div>
+    <>
+      {/* Mobile backdrop — tap anywhere outside to close */}
+      <div
+        onClick={props.onClose}
+        aria-hidden="true"
+        className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[1px] lg:hidden"
+      />
+      <aside className="fixed inset-y-0 right-0 z-50 flex h-[100dvh] w-[min(360px,100vw)] shrink-0 flex-col border-l border-slate-200 bg-white shadow-2xl lg:static lg:z-auto lg:h-full lg:w-[360px] lg:shadow-none dark:border-slate-800 dark:bg-[#111827]">
+        {/* Header */}
+        <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 px-4 dark:border-slate-800">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+            <span className="font-display text-sm font-semibold text-slate-900 dark:text-white">
+              AI Assistant
+            </span>
+          </div>
         <div className="flex items-center gap-1">
           {isPremium && (
             <>
@@ -339,5 +346,6 @@ export function AiSidebar(props: AiSidebarProps) {
         </>
       )}
     </aside>
+    </>
   );
 }

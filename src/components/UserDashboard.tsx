@@ -9,6 +9,7 @@ import {
   Globe,
   Lock,
   LogOut,
+  Menu,
   Moon,
   Network,
   Plus,
@@ -108,6 +109,7 @@ export function UserDashboard(props: UserDashboardProps) {
   const { section, me, sources, profiles, recommendations, missingConnections, pipeline, reminders, conversations, theme } = props;
   const isPremium = me.subscription.isPremium;
   const isExpired = me.subscription.status === 'expired';
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Business profile form state
   const [bpDraft, setBpDraft] = useState<Partial<BusinessProfile>>(me.businessProfile || {});
@@ -193,6 +195,10 @@ export function UserDashboard(props: UserDashboardProps) {
       setPayments(res.payments);
       setInvoices(res.invoices);
       setGateways(res.gateways);
+      const firstEnabled = res.gateways.find((g) => g.enabled);
+      if (firstEnabled && !res.gateways.some((g) => g.provider === selectedProvider && g.enabled)) {
+        setSelectedProvider(firstEnabled.provider);
+      }
     } catch (err) {
       setBillingError(err instanceof Error ? err.message : 'Unable to load billing status.');
     }
@@ -437,7 +443,9 @@ export function UserDashboard(props: UserDashboardProps) {
       setPendingPayment({ payment: res.payment, instructions: res.checkoutInstructions });
       await loadBilling();
     } catch (err) {
-      setBillingError(err instanceof Error ? err.message : 'Could not initiate checkout.');
+      const msg = err instanceof Error ? err.message : 'Could not initiate checkout.';
+      setBillingError(msg);
+      props.onNotify(msg);
     } finally {
       setBillingBusy(false);
     }
@@ -461,7 +469,9 @@ export function UserDashboard(props: UserDashboardProps) {
           : 'Webhook recorded payment failure.',
       );
     } catch (err) {
-      setBillingError(err instanceof Error ? err.message : 'Webhook verification failed.');
+      const msg = err instanceof Error ? err.message : 'Webhook verification failed.';
+      setBillingError(msg);
+      props.onNotify(msg);
     } finally {
       setBillingBusy(false);
     }
@@ -566,10 +576,60 @@ export function UserDashboard(props: UserDashboardProps) {
 
   const aiLimit = me.subscription.plan?.aiRequestsLimit || 0;
 
+  const currentNavLabel = navItems.find((i) => i.id === section)?.label || 'Dashboard';
+
   return (
-    <div className="flex h-full bg-[#F7F8FA] dark:bg-[#0B0F17]">
-      {/* Left Navigation Sidebar */}
-      <aside className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111827]">
+    <div className="flex h-full flex-col bg-[#F7F8FA] lg:flex-row dark:bg-[#0B0F17]">
+      {/* Mobile Top Header Bar */}
+      <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 lg:hidden dark:border-slate-800 dark:bg-[#111827]">
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open menu"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
+          <span className="truncate font-display text-sm font-semibold text-slate-900 dark:text-white">
+            {currentNavLabel}
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={props.onToggleTheme}
+            aria-label="Toggle theme"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+          >
+            {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+          </button>
+          <button
+            type="button"
+            onClick={props.onBackToBrowser}
+            className="inline-flex h-8 items-center gap-1 rounded-lg bg-slate-900 px-2.5 text-xs font-medium text-white dark:bg-slate-100 dark:text-slate-900"
+          >
+            <ArrowLeft className="h-3 w-3" />
+            Browser
+          </button>
+        </div>
+      </header>
+
+      {/* Mobile Drawer Backdrop */}
+      {mobileMenuOpen && (
+        <div
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+          className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[1px] lg:hidden"
+        />
+      )}
+
+      {/* Left Navigation Sidebar (Drawer on mobile, static on desktop) */}
+      <aside
+        className={`${
+          mobileMenuOpen ? 'flex' : 'hidden'
+        } fixed inset-y-0 left-0 z-50 h-[100dvh] w-64 shrink-0 flex-col border-r border-slate-200 bg-white shadow-2xl lg:static lg:z-auto lg:flex lg:h-full lg:w-60 lg:shadow-none dark:border-slate-800 dark:bg-[#111827]`}
+      >
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 px-4 dark:border-slate-800">
           <div className="flex items-center gap-2">
             <div className="flex h-6 w-6 items-center justify-center rounded-md bg-blue-600 text-white">
@@ -579,14 +639,24 @@ export function UserDashboard(props: UserDashboardProps) {
               Linki
             </span>
           </div>
-          <button
-            type="button"
-            onClick={props.onToggleTheme}
-            aria-label="Toggle theme"
-            className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-          >
-            {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={props.onToggleTheme}
+              aria-label="Toggle theme"
+              className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            >
+              {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-label="Close menu"
+              className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 lg:hidden dark:text-slate-400 dark:hover:bg-slate-800"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         <nav className="flex-1 space-y-0.5 overflow-y-auto p-2.5">
@@ -597,7 +667,10 @@ export function UserDashboard(props: UserDashboardProps) {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => props.onSectionChange(item.id)}
+                onClick={() => {
+                  props.onSectionChange(item.id);
+                  setMobileMenuOpen(false);
+                }}
                 className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors ${
                   active
                     ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
@@ -614,7 +687,10 @@ export function UserDashboard(props: UserDashboardProps) {
         <div className="space-y-1.5 border-t border-slate-200 p-3 dark:border-slate-800">
           <button
             type="button"
-            onClick={props.onBackToBrowser}
+            onClick={() => {
+              setMobileMenuOpen(false);
+              props.onBackToBrowser();
+            }}
             className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -632,7 +708,7 @@ export function UserDashboard(props: UserDashboardProps) {
       </aside>
 
       {/* Main Content Area */}
-      <main className="min-w-0 flex-1 overflow-y-auto px-6 py-7 lg:px-10">
+      <main className="min-w-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-7 lg:px-10">
         {isExpired && section !== 'subscription' && section !== 'payments' && section !== 'settings' && (
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
             <span>
@@ -1883,30 +1959,75 @@ export function UserDashboard(props: UserDashboardProps) {
             </div>
 
             {pendingPayment && (
-              <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-5 dark:border-blue-900/60 dark:bg-blue-950/40">
-                <h3 className="font-display text-sm font-semibold text-blue-950 dark:text-blue-100">
-                  Order created ({pendingPayment.payment.providerOrderId})
-                </h3>
-                <p className="mt-1 text-xs text-blue-800 dark:text-blue-200">
-                  {pendingPayment.instructions}
-                </p>
-                <div className="mt-4 flex flex-wrap gap-2.5">
-                  <button
-                    type="button"
-                    disabled={billingBusy}
-                    onClick={() => void handleVerifyWebhookTest('payment.succeeded')}
-                    className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-60"
-                  >
-                    Complete Payment & Verify Webhook
-                  </button>
-                  <button
-                    type="button"
-                    disabled={billingBusy}
-                    onClick={() => void handleVerifyWebhookTest('payment.failed')}
-                    className="rounded-lg border border-red-200 bg-white px-4 py-2 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-300"
-                  >
-                    Simulate Failed Payment
-                  </button>
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+                <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-[#111827]">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="text-[11px] font-medium uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                        Sandbox Checkout ({pendingPayment.payment.provider})
+                      </div>
+                      <h3 className="mt-1 font-display text-base font-semibold text-slate-900 dark:text-white">
+                        Complete Test Payment
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={billingBusy}
+                      onClick={() => setPendingPayment(null)}
+                      aria-label="Cancel checkout"
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-900/60">
+                    <div className="font-medium text-slate-900 dark:text-white">
+                      {pendingPayment.payment.description}
+                    </div>
+                    <div className="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                      Order: {pendingPayment.payment.providerOrderId} · {formatMoney(pendingPayment.payment.amountCents, pendingPayment.payment.currency)}
+                    </div>
+                  </div>
+
+                  <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    {pendingPayment.instructions}
+                  </p>
+
+                  {billingError && (
+                    <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+                      {billingError}
+                    </div>
+                  )}
+
+                  <div className="mt-5 flex flex-col gap-2">
+                    <button
+                      type="button"
+                      disabled={billingBusy}
+                      onClick={() => void handleVerifyWebhookTest('payment.succeeded')}
+                      className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                    >
+                      {billingBusy ? 'Verifying webhook…' : 'Complete Test Payment & Activate Pro'}
+                    </button>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={billingBusy}
+                        onClick={() => void handleVerifyWebhookTest('payment.failed')}
+                        className="rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-60 dark:border-red-900/60 dark:bg-slate-900 dark:text-red-300"
+                      >
+                        Simulate Failure
+                      </button>
+                      <button
+                        type="button"
+                        disabled={billingBusy}
+                        onClick={() => setPendingPayment(null)}
+                        className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             )}

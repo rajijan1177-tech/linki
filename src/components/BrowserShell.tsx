@@ -154,10 +154,10 @@ export function BrowserShell(props: BrowserShellProps) {
   return (
     <div className="flex min-w-0 flex-1 flex-col bg-white dark:bg-[#0F1520]">
       {/* Tab Strip */}
-      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-[#F1F3F6] px-2.5 dark:border-slate-800 dark:bg-[#0B0F17]">
+      <div className="flex h-10 shrink-0 items-center justify-between gap-1.5 border-b border-slate-200 bg-[#F1F3F6] px-2 sm:gap-2 sm:px-2.5 dark:border-slate-800 dark:bg-[#0B0F17]">
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
           {/* Compact Brand Mark */}
-          <div className="mr-2 flex shrink-0 items-center gap-1.5 px-1.5">
+          <div className="mr-1 flex shrink-0 items-center gap-1.5 px-1 sm:mr-2 sm:px-1.5">
             <div className="flex h-6 w-6 items-center justify-center rounded-md bg-blue-600 text-white">
               <Globe className="h-3.5 w-3.5" />
             </div>
@@ -172,7 +172,7 @@ export function BrowserShell(props: BrowserShellProps) {
               <div
                 key={tab.id}
                 onClick={() => props.onSelectTab(tab.id)}
-                className={`group flex h-7 max-w-[210px] min-w-[110px] shrink-0 cursor-pointer items-center gap-2 rounded-t-md px-2.5 text-xs transition-colors ${
+                className={`group flex h-7 max-w-[160px] min-w-[88px] shrink-0 cursor-pointer items-center gap-1.5 rounded-t-md px-2 text-xs transition-colors sm:max-w-[210px] sm:min-w-[110px] sm:gap-2 sm:px-2.5 ${
                   active
                     ? 'border border-b-0 border-slate-200 bg-white font-medium text-slate-900 dark:border-slate-700 dark:bg-[#111827] dark:text-white'
                     : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100'
@@ -209,18 +209,18 @@ export function BrowserShell(props: BrowserShellProps) {
         </div>
 
         {/* Right Top Utilities */}
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
           <button
             type="button"
             onClick={() => props.onOpenDashboard('overview')}
-            className="rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200/70 hover:text-slate-900 whitespace-nowrap shrink-0 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="rounded-md px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200/70 hover:text-slate-900 whitespace-nowrap shrink-0 sm:px-2.5 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
           >
             Dashboard
           </button>
           <button
             type="button"
             onClick={props.onOpenAdmin}
-            className="rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200/70 hover:text-slate-900 whitespace-nowrap shrink-0 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="hidden rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200/70 hover:text-slate-900 whitespace-nowrap shrink-0 sm:inline-flex dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
           >
             Admin
           </button>
@@ -237,10 +237,10 @@ export function BrowserShell(props: BrowserShellProps) {
             <button
               type="button"
               onClick={() => props.onOpenDashboard('settings')}
-              className="flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 whitespace-nowrap shrink-0 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="flex h-7 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/70 whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-2 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <User className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-              <span className="max-w-[100px] truncate">{user.fullName.split(' ')[0]}</span>
+              <span className="hidden max-w-[100px] truncate sm:inline">{user.fullName.split(' ')[0]}</span>
             </button>
           ) : (
             <button
@@ -255,7 +255,7 @@ export function BrowserShell(props: BrowserShellProps) {
       </div>
 
       {/* Navigation & Address Toolbar */}
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 dark:border-slate-800 dark:bg-[#111827]">
+      <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white px-2 py-1.5 sm:flex-nowrap sm:gap-2 sm:px-3 sm:py-0 dark:border-slate-800 dark:bg-[#111827]">
         <div className="flex items-center gap-0.5">
           <button
             type="button"
@@ -286,7 +286,7 @@ export function BrowserShell(props: BrowserShellProps) {
         </div>
 
         {/* Address Bar */}
-        <form onSubmit={handleAddressSubmit} className="relative flex min-w-0 flex-1 items-center">
+        <form onSubmit={handleAddressSubmit} className="relative order-last flex w-full min-w-0 items-center sm:order-none sm:w-auto sm:flex-1">
           <div className="pointer-events-none absolute left-3 flex items-center text-slate-400">
             {isSecure ? <Lock className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> : <Globe className="h-3.5 w-3.5" />}
           </div>
@@ -294,7 +294,7 @@ export function BrowserShell(props: BrowserShellProps) {
             type="text"
             value={addressInput}
             onChange={(e) => setAddressInput(e.target.value)}
-            placeholder="Enter website URL, demo://chapter-directory, or search…"
+            placeholder="Enter website URL or search…"
             className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-9 font-mono text-xs text-slate-800 outline-none transition-colors focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:bg-[#0B0F17]"
           />
           {activeTab && activeTab.url !== 'demo://new-tab' && (
@@ -311,7 +311,7 @@ export function BrowserShell(props: BrowserShellProps) {
         </form>
 
         {/* Browser Controls */}
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:ml-0">
           <button
             type="button"
             onClick={() => toggleDrawer('bookmarks')}
@@ -330,7 +330,7 @@ export function BrowserShell(props: BrowserShellProps) {
             onClick={() => toggleDrawer('history')}
             title="History"
             aria-label="History"
-            className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
+            className={`hidden h-8 w-8 items-center justify-center rounded-lg transition-colors sm:flex ${
               drawer === 'history'
                 ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400'
                 : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
@@ -343,7 +343,7 @@ export function BrowserShell(props: BrowserShellProps) {
             onClick={() => toggleDrawer('downloads')}
             title="Downloads"
             aria-label="Downloads"
-            className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
+            className={`hidden h-8 w-8 items-center justify-center rounded-lg transition-colors sm:flex ${
               drawer === 'downloads'
                 ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400'
                 : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
@@ -365,19 +365,20 @@ export function BrowserShell(props: BrowserShellProps) {
             <Settings className="h-4 w-4" />
           </button>
 
-          <div className="mx-1 h-4 w-px bg-slate-200 dark:bg-slate-700" />
+          <div className="mx-0.5 h-4 w-px bg-slate-200 sm:mx-1 dark:bg-slate-700" />
 
           <button
             type="button"
             onClick={props.onToggleAiSidebar}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+            className={`inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-2.5 ${
               aiSidebarOpen
                 ? 'bg-blue-600 text-white hover:bg-blue-700'
                 : 'border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800'
             }`}
           >
             {aiSidebarOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
-            <span>AI Assistant</span>
+            <span className="hidden sm:inline">AI Assistant</span>
+            <span className="sm:hidden">AI</span>
           </button>
         </div>
       </div>
