@@ -21,7 +21,7 @@ Running `npm run build:electron` compiles:
    ```
 2. Install Electron tooling locally (not bundled into the web preview):
    ```bash
-   npm install --no-save electron electron-builder
+   npm install --no-save --legacy-peer-deps electron electron-builder
    ```
 3. Launch Linki desktop pointing at your running server or deployed URL:
    ```bash
