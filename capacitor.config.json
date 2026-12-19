@@ -1,0 +1,13 @@
+{
+  "appId": "com.linki.app",
+  "appName": "Linki",
+  "webDir": "dist",
+  "server": {
+    "url": "https://ais-pre-l5extnqbhcxewwz5qstzco-793127422084.asia-northeast1.run.app",
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
