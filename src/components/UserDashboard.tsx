@@ -628,7 +628,7 @@ export function UserDashboard(props: UserDashboardProps) {
       <aside
         className={`${
           mobileMenuOpen ? 'flex' : 'hidden'
-        } fixed inset-y-0 left-0 z-50 h-[100dvh] w-64 shrink-0 flex-col border-r border-slate-200 bg-white shadow-2xl lg:static lg:z-auto lg:flex lg:h-full lg:w-60 lg:shadow-none dark:border-slate-800 dark:bg-[#111827]`}
+        } fixed inset-y-0 left-0 z-50 h-[100dvh] w-64 shrink-0 flex-col border-r border-slate-200 bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl lg:static lg:z-auto lg:flex lg:h-full lg:w-60 lg:pt-0 lg:pb-0 lg:shadow-none dark:border-slate-800 dark:bg-[#111827]`}
       >
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 px-4 dark:border-slate-800">
           <div className="flex items-center gap-2">

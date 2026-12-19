@@ -561,7 +561,7 @@ export default function App() {
   };
 
   return (
-    <div className="flex h-[100dvh] w-full overflow-hidden bg-[#F7F8FA] text-[#0F172A] dark:bg-[#0B0F17] dark:text-[#F1F5F9]">
+    <div className="flex h-[100dvh] w-full overflow-hidden bg-[#F7F8FA] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-[#0F172A] dark:bg-[#0B0F17] dark:text-[#F1F5F9]">
       {view === 'browser' && (
         <>
           <BrowserShell
