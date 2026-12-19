@@ -1,0 +1,33 @@
+appId: com.linki.desktop
+productName: Linki
+directories:
+  output: release
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - package.json
+extraMetadata:
+  main: dist-electron/main.cjs
+asar: true
+asarUnpack:
+  - dist/server.mjs
+win:
+  forceCodeSigning: false
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: Linki-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+mac:
+  target:
+    - dmg
+  category: public.app-category.business
+  artifactName: Linki-${version}.${ext}
+linux:
+  target:
+    - AppImage
+  category: Office
+  artifactName: Linki-${version}.${ext}

@@ -1,0 +1,43 @@
+name: Build Linki Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install project dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Build web app, backend server, and Electron shell
+        run: npm run build && npm run build:electron
+
+      - name: Install Electron packager tooling
+        run: npm install --no-save electron electron-builder
+
+      - name: Package Windows NSIS installer (.exe)
+        run: npx electron-builder --config electron-builder.yml --win nsis --x64 --publish never
+
+      - name: Upload Linki Windows Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Linki-Windows-Installer
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 30

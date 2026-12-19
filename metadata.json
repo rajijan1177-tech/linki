@@ -1,0 +1,6 @@
+{
+  "name": "Universal AI Browser",
+  "description": "AI-powered universal desktop browser, business intelligence engine, and networking assistant with verified subscriptions, connection pipeline, and personalised outreach.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
