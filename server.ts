@@ -2,6 +2,7 @@ import express, { type Request, type Response, type NextFunction } from 'express
 import dotenv from 'dotenv';
 import path from 'path';
 import fs from 'fs';
+import { fileURLToPath } from 'url';
 import {
   getActiveSubscriptionStatus,
   getDb,
@@ -1959,11 +1960,23 @@ async function start() {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(process.cwd(), 'dist');
-    if (fs.existsSync(distDir)) {
+    const moduleDir = path.dirname(fileURLToPath(import.meta.url));
+    const candidates = [
+      process.env.LINKI_DIST_DIR ? path.resolve(process.env.LINKI_DIST_DIR) : '',
+      moduleDir,
+      path.resolve(process.cwd(), 'dist'),
+    ].filter(Boolean);
+    const distDir = candidates.find((dir) => fs.existsSync(path.join(dir, 'index.html'))) || path.resolve(process.cwd(), 'dist');
+
+    if (fs.existsSync(path.join(distDir, 'index.html'))) {
       app.use(express.static(distDir));
       app.get('*', (_req, res) => {
         res.sendFile(path.join(distDir, 'index.html'));
+      });
+    } else {
+      console.error(`Linki UI build (index.html) not found. Checked: ${candidates.join(', ')}`);
+      app.get('/', (_req, res) => {
+        res.status(500).send('Linki frontend assets (dist/index.html) were not found.');
       });
     }
   }

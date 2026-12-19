@@ -3,7 +3,9 @@ import path from 'path';
 import crypto from 'crypto';
 import type { DatabaseState } from './types.ts';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = process.env.LINKI_DATA_DIR
+  ? path.resolve(process.env.LINKI_DATA_DIR)
+  : path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'store.json');
 
 export function uid(prefix: string): string {
