@@ -3,7 +3,7 @@
   "appName": "Linki",
   "webDir": "dist",
   "server": {
-    "url": "https://ais-pre-l5extnqbhcxewwz5qstzco-793127422084.asia-northeast1.run.app",
+    "url": "https://linki-app.ai.studio",
     "androidScheme": "https",
     "cleartext": false
   },

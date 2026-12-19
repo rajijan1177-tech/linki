@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       app_url:
-        description: 'Hosted Linki URL (leave default for current preview)'
+        description: 'Hosted Linki URL (defaults to live published app)'
         required: false
-        default: 'https://ais-pre-l5extnqbhcxewwz5qstzco-793127422084.asia-northeast1.run.app'
+        default: 'https://linki-app.ai.studio'
   push:
     branches:
       - main
