@@ -276,3 +276,54 @@ export function extractHostname(rawUrl: string): string {
     return rawUrl;
   }
 }
+
+export function extractDirectUrl(rawInput: string): string | null {
+  const cleaned = (rawInput || '')
+    .trim()
+    .replace(/^[\s\-–—•'"`]+/, '')
+    .replace(/[\s'"`]+$/, '');
+  if (!cleaned) return null;
+
+  if (/^demo:\/\//i.test(cleaned)) {
+    return cleaned;
+  }
+
+  const embeddedHttp = cleaned.match(/https?:\/\/[^\s"'<>]+/i);
+  if (embeddedHttp && embeddedHttp[0] === cleaned) {
+    try {
+      const u = new URL(cleaned);
+      if (u.protocol === 'https:' || u.protocol === 'http:') return u.toString();
+    } catch {
+      return null;
+    }
+  }
+
+  if (embeddedHttp && cleaned.length < embeddedHttp[0].length + 4) {
+    try {
+      const u = new URL(embeddedHttp[0]);
+      if (u.protocol === 'https:' || u.protocol === 'http:') return u.toString();
+    } catch {
+      return null;
+    }
+  }
+
+  // Bare domain with optional path/query (e.g., bniconnectglobal.com/login/, www.instagram.com)
+  if (!/\s/.test(cleaned) && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?::\d{2,5})?(?:[/?#].*)?$/i.test(cleaned)) {
+    try {
+      return new URL(`https://${cleaned}`).toString();
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
+}
+
+export function normalizeSmartInput(rawInput: string): string {
+  const trimmed = (rawInput || '').trim();
+  if (!trimmed) return 'demo://new-tab';
+  const direct = extractDirectUrl(trimmed);
+  if (direct) return direct;
+  return `demo://search?q=${encodeURIComponent(trimmed)}`;
+}
+

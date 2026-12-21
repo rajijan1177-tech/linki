@@ -392,9 +392,10 @@ public class LinkiBrowserActivity extends AppCompatActivity {
   }
 
   private String normalizeInput(String raw) {
-    String trimmed = raw == null ? "" : raw.trim();
+    String trimmed = raw == null ? "" : raw.trim().replaceFirst("^[\\s\\-\\u2013\\u2014'\"`]+", "");
     if (trimmed.isEmpty()) return "https://duckduckgo.com";
-    if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
+    String lower = trimmed.toLowerCase();
+    if (lower.startsWith("https://") || lower.startsWith("http://")) {
       return trimmed;
     }
     if (!trimmed.contains(" ") && trimmed.contains(".")) {

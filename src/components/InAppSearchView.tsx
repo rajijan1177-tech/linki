@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { MemberProfile } from '../types.ts';
 import { getUserToken } from '../lib/api.ts';
+import { extractDirectUrl, extractHostname } from '../lib/platformContext.ts';
 
 interface WebSearchResultItem {
   title: string;
@@ -233,12 +234,21 @@ export function InAppSearchView({
     e.preventDefault();
     const trimmed = input.trim();
     if (!trimmed) return;
+    const directUrl = extractDirectUrl(trimmed);
+    if (directUrl && !directUrl.startsWith('demo://')) {
+      onOpenUrl(directUrl, extractHostname(directUrl));
+      return;
+    }
     if (trimmed === query.trim()) {
       void runSearch(trimmed);
     } else {
       onSearch(trimmed);
     }
   };
+
+  const queryDirectUrl = extractDirectUrl(query);
+  const directWebsiteUrl =
+    queryDirectUrl && !queryDirectUrl.startsWith('demo://') ? queryDirectUrl : null;
 
   const activeSite = detectActiveSite(query);
   const baseQuery = stripSiteOperator(query);
@@ -363,6 +373,28 @@ export function InAppSearchView({
           )}
         </div>
       </div>
+
+      {/* Direct Website Match when a URL is pasted into Search */}
+      {directWebsiteUrl && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/70 p-4 dark:border-blue-900/60 dark:bg-blue-950/30">
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-semibold text-blue-700 dark:text-blue-300">
+              Website URL detected
+            </div>
+            <div className="mt-0.5 truncate font-mono text-xs text-slate-700 dark:text-slate-200">
+              {directWebsiteUrl}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenUrl(directWebsiteUrl, extractHostname(directWebsiteUrl))}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-700 whitespace-nowrap shrink-0"
+          >
+            Open {extractHostname(directWebsiteUrl)}
+            <ExternalLink className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Non-blocking notice if optional AI Overview hit quota */}
       {aiNotice && (

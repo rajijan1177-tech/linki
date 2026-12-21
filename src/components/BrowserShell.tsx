@@ -36,6 +36,7 @@ import {
   PLATFORM_LAUNCH_APPS,
   detectPlatform,
   extractHostname,
+  normalizeSmartInput,
 } from '../lib/platformContext.ts';
 import { InAppSearchView } from './InAppSearchView.tsx';
 import { isNativeAndroidBrowser, openNativeBrowser } from '../lib/nativeAndroid.ts';
@@ -75,15 +76,7 @@ interface BrowserShellProps {
 type DrawerMode = 'none' | 'bookmarks' | 'history' | 'downloads' | 'settings';
 
 function normalizeInputUrl(input: string): string {
-  const trimmed = input.trim();
-  if (!trimmed) return 'demo://new-tab';
-  if (trimmed.startsWith('demo://') || trimmed.startsWith('https://') || trimmed.startsWith('http://')) {
-    return trimmed;
-  }
-  if (/^[^\s]+\.[^\s]+$/.test(trimmed)) {
-    return `https://${trimmed}`;
-  }
-  return `demo://search?q=${encodeURIComponent(trimmed)}`;
+  return normalizeSmartInput(input);
 }
 
 function extractSearchQuery(url: string): string {
@@ -763,7 +756,13 @@ export function BrowserShell(props: BrowserShellProps) {
                   `Search: ${nextQ}`,
                 )
               }
-              onOpenUrl={(url, title) => props.onNavigate(activeTab.id, url, title)}
+              onOpenUrl={(url, title) => {
+                if (isNativeAndroid && /^https?:\/\//i.test(url)) {
+                  openNativeBrowser(url);
+                  return;
+                }
+                props.onNavigate(activeTab.id, url, title);
+              }}
               onAnalyzeResults={(contextText) => props.onAnalyzeCurrentPage(contextText)}
             />
           )}
