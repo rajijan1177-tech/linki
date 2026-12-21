@@ -45,8 +45,10 @@ import {
   extractProfilesFromTextWithAi,
   generatePersonalizedMessageWithAi,
   runTwoWayNetworkMatchWithAi,
+  searchWebWithAi,
   structureBusinessProfileWithAi,
 } from './server/ai.ts';
+import { searchPublicWebApis } from './server/search.ts';
 import type {
   BusinessProfileRecord,
   ImportedBusinessProfileRecord,
@@ -775,6 +777,90 @@ app.get('/api/directories', (req: AuthedRequest, res) => {
     profileCount: profiles.filter((p) => p.sourceId === s.id).length,
   }));
   res.json({ sources, profiles });
+});
+
+app.get('/api/search', rateLimitMiddleware(30, 60_000, 'search'), async (req, res) => {
+  const rawQuery = typeof req.query?.q === 'string' ? req.query.q : '';
+  const query = sanitizeText(rawQuery, 240);
+  const mode = req.query?.mode === 'ai' ? 'ai' : 'web';
+  if (!query || query.length < 2) {
+    res.status(400).json({ error: 'Please enter at least 2 characters to search.' });
+    return;
+  }
+
+  const db = getDb();
+  const { token } = extractToken(req, USER_COOKIE_NAME);
+  const payload = token ? verifySessionToken(token) : null;
+  const userId = payload?.role === 'user' ? payload.sub : null;
+
+  // Match authorised workspace profiles (public demo records + signed-in user's own imports)
+  const terms = query
+    .toLowerCase()
+    .replace(/site:\S+/gi, ' ')
+    .split(/\s+/)
+    .filter((t) => t.length >= 2);
+
+  const localMatches = db.imported_business_profiles
+    .filter((p) => p.userId === null || (userId && p.userId === userId))
+    .filter((p) => {
+      if (terms.length === 0) return false;
+      const haystack = [
+        p.memberName,
+        p.companyName,
+        p.roleTitle,
+        p.businessCategory,
+        p.industry,
+        p.location,
+        p.products,
+        p.services,
+        p.description,
+      ]
+        .join(' ')
+        .toLowerCase();
+      return terms.some((t) => haystack.includes(t));
+    })
+    .slice(0, 6);
+
+  if (mode === 'ai') {
+    try {
+      const aiResult = await searchWebWithAi(db, userId, query);
+      res.json({
+        ...aiResult,
+        provider: 'ai_grounded',
+        summarySource: 'Gemini Search Grounding',
+        summaryUrl: null,
+        results: aiResult.results.map((r) => ({ ...r, snippet: '', source: 'Web' })),
+        workspaceMatches: localMatches,
+      });
+    } catch (err) {
+      const rawMessage = err instanceof Error ? err.message : 'AI web search failed.';
+      const isQuota = /429|quota|rate limit|RESOURCE_EXHAUSTED/i.test(rawMessage);
+      res.status(isQuota ? 429 : 502).json({
+        error: isQuota
+          ? 'AI Search Grounding quota has been reached for your current Gemini API key. Standard direct web search below remains unlimited and free.'
+          : rawMessage,
+        code: isQuota ? 'AI_QUOTA_EXCEEDED' : 'AI_SEARCH_FAILED',
+        query,
+        workspaceMatches: localMatches,
+      });
+    }
+    return;
+  }
+
+  try {
+    const publicResult = await searchPublicWebApis(query);
+    res.json({
+      ...publicResult,
+      workspaceMatches: localMatches,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'In-app web search failed.';
+    res.status(502).json({
+      error: message,
+      query,
+      workspaceMatches: localMatches,
+    });
+  }
 });
 
 app.post('/api/profiles/import', requireAuth, (req: AuthedRequest, res) => {

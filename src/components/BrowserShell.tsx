@@ -37,6 +37,8 @@ import {
   detectPlatform,
   extractHostname,
 } from '../lib/platformContext.ts';
+import { InAppSearchView } from './InAppSearchView.tsx';
+import { isNativeAndroidBrowser, openNativeBrowser } from '../lib/nativeAndroid.ts';
 
 interface BrowserShellProps {
   tabs: BrowserTab[];
@@ -64,7 +66,7 @@ interface BrowserShellProps {
   onOpenDashboard: (section?: string) => void;
   onOpenAdmin: () => void;
   onOpenAuth: () => void;
-  onAnalyzeCurrentPage: () => void;
+  onAnalyzeCurrentPage: (customText?: string) => void;
   onRunNetworkAnalysis: () => void;
   onQuickPrompt: (prompt: string) => void;
   onDownloadElectronGuide: () => void;
@@ -81,7 +83,15 @@ function normalizeInputUrl(input: string): string {
   if (/^[^\s]+\.[^\s]+$/.test(trimmed)) {
     return `https://${trimmed}`;
   }
-  return `https://www.google.com/search?q=${encodeURIComponent(trimmed)}`;
+  return `demo://search?q=${encodeURIComponent(trimmed)}`;
+}
+
+function extractSearchQuery(url: string): string {
+  if (!url.startsWith('demo://search')) return '';
+  const idx = url.indexOf('?');
+  if (idx === -1) return '';
+  const params = new URLSearchParams(url.slice(idx + 1));
+  return params.get('q') || '';
 }
 
 export function BrowserShell(props: BrowserShellProps) {
@@ -103,11 +113,17 @@ export function BrowserShell(props: BrowserShellProps) {
   const [addressInput, setAddressInput] = useState(activeTab?.url || 'demo://new-tab');
   const [drawer, setDrawer] = useState<DrawerMode>('none');
   const [searchTerm, setSearchTerm] = useState('');
+  const [platformSearchInput, setPlatformSearchInput] = useState('');
   const [lastSyncedUrl, setLastSyncedUrl] = useState(activeTab?.url || '');
   const [forceIframeUrl, setForceIframeUrl] = useState<string | null>(null);
 
   const activePlatform = useMemo(
     () => detectPlatform(activeTab?.url),
+    [activeTab?.url],
+  );
+
+  const activeSearchQuery = useMemo(
+    () => extractSearchQuery(activeTab?.url || ''),
     [activeTab?.url],
   );
 
@@ -118,9 +134,18 @@ export function BrowserShell(props: BrowserShellProps) {
         ?.isDesktopElectron,
     );
 
+  const isNativeAndroid = isNativeAndroidBrowser();
+
   if (activeTab && activeTab.url !== lastSyncedUrl) {
     setLastSyncedUrl(activeTab.url);
-    setAddressInput(activeTab.url === 'demo://new-tab' ? '' : activeTab.url);
+    setPlatformSearchInput('');
+    if (activeTab.url === 'demo://new-tab') {
+      setAddressInput('');
+    } else if (activeTab.url.startsWith('demo://search')) {
+      setAddressInput(extractSearchQuery(activeTab.url));
+    } else {
+      setAddressInput(activeTab.url);
+    }
   }
 
   const isBookmarked = activeTab
@@ -139,6 +164,10 @@ export function BrowserShell(props: BrowserShellProps) {
     e.preventDefault();
     if (!activeTab) return;
     const target = normalizeInputUrl(addressInput);
+    if (isNativeAndroid && (target.startsWith('https://') || target.startsWith('http://'))) {
+      openNativeBrowser(target);
+      return;
+    }
     props.onNavigate(activeTab.id, target);
   };
 
@@ -570,7 +599,13 @@ export function BrowserShell(props: BrowserShellProps) {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    activeTab && props.onNavigate(activeTab.id, normalizeInputUrl(searchTerm));
+                    if (!activeTab) return;
+                    const target = normalizeInputUrl(searchTerm);
+                    if (isNativeAndroid && (target.startsWith('https://') || target.startsWith('http://'))) {
+                      openNativeBrowser(target);
+                      return;
+                    }
+                    props.onNavigate(activeTab.id, target);
                   }}
                   className="mx-auto mt-6 flex max-w-xl items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xs focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-600/15 dark:border-slate-800 dark:bg-[#111827]"
                 >
@@ -590,6 +625,19 @@ export function BrowserShell(props: BrowserShellProps) {
                   </button>
                 </form>
 
+                {isNativeAndroid && (
+                  <div className="mx-auto mt-3 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => openNativeBrowser('https://duckduckgo.com')}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-medium text-blue-700 transition-colors hover:bg-blue-100 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300"
+                    >
+                      <Globe className="h-3.5 w-3.5" />
+                      Open Live Browser (Log in to any site &amp; Analyse Screen)
+                    </button>
+                  </div>
+                )}
+
                 {/* App-specialised modes quick switcher */}
                 <div className="mx-auto mt-5 flex max-w-2xl flex-wrap items-center justify-center gap-2 text-xs">
                   <span className="text-slate-400">App modes:</span>
@@ -597,7 +645,13 @@ export function BrowserShell(props: BrowserShellProps) {
                     <button
                       key={app.id}
                       type="button"
-                      onClick={() => activeTab && props.onNavigate(activeTab.id, app.url, app.name)}
+                      onClick={() => {
+                        if (isNativeAndroid) {
+                          openNativeBrowser(app.url);
+                        } else if (activeTab) {
+                          props.onNavigate(activeTab.id, app.url, app.name);
+                        }
+                      }}
                       className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-600 dark:border-slate-800 dark:bg-[#111827] dark:text-slate-200 dark:hover:border-blue-800 dark:hover:text-blue-400"
                     >
                       {app.name}
@@ -698,6 +752,22 @@ export function BrowserShell(props: BrowserShellProps) {
             </div>
           )}
 
+          {/* IN-APP WEB SEARCH RESULTS VIEW */}
+          {activeTab?.url.startsWith('demo://search') && (
+            <InAppSearchView
+              query={activeSearchQuery}
+              onSearch={(nextQ) =>
+                props.onNavigate(
+                  activeTab.id,
+                  `demo://search?q=${encodeURIComponent(nextQ)}`,
+                  `Search: ${nextQ}`,
+                )
+              }
+              onOpenUrl={(url, title) => props.onNavigate(activeTab.id, url, title)}
+              onAnalyzeResults={(contextText) => props.onAnalyzeCurrentPage(contextText)}
+            />
+          )}
+
           {/* AUTHORISED DEMONSTRATION DIRECTORY VIEW */}
           {(activeTab?.url === 'demo://chapter-directory' || activeTab?.url === 'demo://partner-directory') && (
             <div className="mx-auto max-w-5xl px-6 py-8">
@@ -718,7 +788,7 @@ export function BrowserShell(props: BrowserShellProps) {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={props.onAnalyzeCurrentPage}
+                    onClick={() => props.onAnalyzeCurrentPage()}
                     className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                   >
                     Analyse this page
@@ -874,7 +944,7 @@ export function BrowserShell(props: BrowserShellProps) {
                 <div className="mt-6 flex flex-wrap items-center gap-2.5 border-t border-slate-100 pt-5 dark:border-slate-800">
                   <button
                     type="button"
-                    onClick={props.onAnalyzeCurrentPage}
+                    onClick={() => props.onAnalyzeCurrentPage()}
                     className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700"
                   >
                     Analyse this profile with AI
@@ -903,15 +973,26 @@ export function BrowserShell(props: BrowserShellProps) {
                     {activePlatform.focusLabel}
                   </span>
                 </div>
-                <a
-                  href={activeTab.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline whitespace-nowrap dark:text-blue-400"
-                >
-                  Open {extractHostname(activeTab.url)}
-                  <ExternalLink className="h-3 w-3" />
-                </a>
+                {isNativeAndroid ? (
+                  <button
+                    type="button"
+                    onClick={() => openNativeBrowser(activeTab.url)}
+                    className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline whitespace-nowrap dark:text-blue-400"
+                  >
+                    Open in Linki Browser
+                    <ExternalLink className="h-3 w-3" />
+                  </button>
+                ) : (
+                  <a
+                    href={activeTab.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline whitespace-nowrap dark:text-blue-400"
+                  >
+                    Open {extractHostname(activeTab.url)}
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
               </div>
 
               {isDesktopElectron ? (
@@ -931,19 +1012,61 @@ export function BrowserShell(props: BrowserShellProps) {
                       {extractHostname(activeTab.url)} cannot be embedded in a web preview
                     </h2>
                     <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                      Major sites like Google, Instagram, LinkedIn, YouTube, and X send browser security headers that block embedding inside another website&apos;s frame. They open normally in a separate browser tab or natively inside the Linki Electron desktop app.
+                      Major sites like Google, Instagram, LinkedIn, YouTube, and X block live login embedding inside web/mobile previews for security. You can still <strong className="font-medium text-slate-900 dark:text-white">search public {activePlatform.name} results right inside Linki</strong> below, or open the interactive site in an external tab (desktop `.exe` opens it natively in-tab).
                     </p>
 
-                    <div className="mt-5 flex flex-wrap items-center gap-2.5">
-                      <a
-                        href={activeTab.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700"
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const q = platformSearchInput.trim();
+                        if (!q || !activeTab) return;
+                        const host = extractHostname(activeTab.url).replace(/^www\./i, '');
+                        const scoped = activePlatform.id === 'google' ? q : `site:${host} ${q}`;
+                        props.onNavigate(
+                          activeTab.id,
+                          `demo://search?q=${encodeURIComponent(scoped)}`,
+                          `Search: ${q}`,
+                        );
+                      }}
+                      className="mt-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5 focus-within:border-blue-600 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-900"
+                    >
+                      <Search className="ml-2 h-4 w-4 shrink-0 text-slate-400" />
+                      <input
+                        type="text"
+                        value={platformSearchInput}
+                        onChange={(e) => setPlatformSearchInput(e.target.value)}
+                        placeholder={`Search ${activePlatform.name} inside Linki…`}
+                        className="min-w-0 flex-1 bg-transparent px-1 py-1.5 text-sm text-slate-900 outline-none dark:text-white"
+                      />
+                      <button
+                        type="submit"
+                        className="rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-blue-700 whitespace-nowrap shrink-0"
                       >
-                        Open in New Browser Tab
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
+                        Search here
+                      </button>
+                    </form>
+
+                    <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                      {isNativeAndroid ? (
+                        <button
+                          type="button"
+                          onClick={() => openNativeBrowser(activeTab.url)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700"
+                        >
+                          Open {activePlatform.name} in Linki Browser
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </button>
+                      ) : (
+                        <a
+                          href={activeTab.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                        >
+                          Open {extractHostname(activeTab.url)} externally
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      )}
                       <button
                         type="button"
                         onClick={() => props.onOpenDashboard('analyse')}

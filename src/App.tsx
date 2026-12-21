@@ -24,6 +24,7 @@ import { AdminPortal } from './components/AdminPortal.tsx';
 import { NetworkAnalysisModal, type AnalysisProgressState } from './components/NetworkAnalysisModal.tsx';
 import { TopMatchesModal } from './components/TopMatchesModal.tsx';
 import { detectPlatform } from './lib/platformContext.ts';
+import { consumeNativeCapture } from './lib/nativeAndroid.ts';
 
 type AppView = 'browser' | 'dashboard' | 'admin';
 
@@ -55,6 +56,11 @@ function labelForUrl(url: string, profiles: MemberProfile[]): string {
   if (url === 'demo://new-tab') return 'New Tab';
   if (url === 'demo://chapter-directory') return 'Chapter Directory';
   if (url === 'demo://partner-directory') return 'Partner Directory';
+  if (url.startsWith('demo://search')) {
+    const idx = url.indexOf('?');
+    const q = idx >= 0 ? new URLSearchParams(url.slice(idx + 1)).get('q') : '';
+    return q ? `Search: ${q}` : 'Web Search';
+  }
   if (url.startsWith('demo://profile/')) {
     const id = url.replace('demo://profile/', '');
     const m = profiles.find((p) => p.id === id);
@@ -308,6 +314,11 @@ export default function App() {
         return `${platformHeader}\n\n${p.memberName}\n${p.roleTitle} at ${p.companyName}\nCategory: ${p.businessCategory} (${p.industry})\nLocation: ${p.location}\nProducts: ${p.products}\nServices: ${p.services}\nAbout: ${p.description}\nTarget Customers: ${p.targetCustomers}\nReferral Needs: ${p.referralNeeds}`;
       }
     }
+    if (activeTab.url.startsWith('demo://search')) {
+      const idx = activeTab.url.indexOf('?');
+      const q = idx >= 0 ? new URLSearchParams(activeTab.url.slice(idx + 1)).get('q') : '';
+      return `${platformHeader}\n\nUser is viewing live in-app search results inside Linki for query: "${q || ''}".`;
+    }
     if (activeTab.url === 'demo://new-tab') {
       return `${platformHeader}\n\nLinki Launchpad with authorised demonstration directories and networking shortcuts.`;
     }
@@ -352,7 +363,7 @@ export default function App() {
     }
   };
 
-  const handleAnalyzeCurrentPage = async (customContent?: string) => {
+  const handleAnalyzeCurrentPage = useCallback(async (customContent?: string) => {
     setAiSidebarOpen(true);
     if (!me) {
       setAuthModalOpen(true);
@@ -370,7 +381,7 @@ export default function App() {
       ? `Platform mode: ${platform.name} (${platform.focusLabel})\nGuidance: ${platform.systemHint}\n\nUSER-SUPPLIED AUTHORISED TEXT:\n${customContent}`
       : getActiveTabPageContent();
     const userPrompt = customContent
-      ? `Analyse pasted ${platform.name} text`
+      ? `Analyse captured ${platform.name} screen`
       : `Analyse current page: ${activeTab?.title || 'Active Tab'}`;
     setChatMessages((prev) => [
       ...prev,
@@ -395,7 +406,38 @@ export default function App() {
     } finally {
       setChatSending(false);
     }
-  };
+  }, [activeTab, me, profiles, loadAuthenticatedWorkspace]);
+
+  // Receive user-triggered screen captures from Linki's native Android WebView browser
+  useEffect(() => {
+    const processCapture = () => {
+      const captured = consumeNativeCapture();
+      if (!captured) return;
+      const safeTitle = captured.title || labelForUrl(captured.url, profiles);
+      setView('browser');
+      if (captured.url && (captured.url.startsWith('https://') || captured.url.startsWith('http://'))) {
+        handleNavigate(activeTabId, captured.url, safeTitle);
+      }
+      setAiSidebarOpen(true);
+      const formatted = `CAPTURED FROM LINKI NATIVE BROWSER\nPage Title: ${safeTitle}\nPage URL: ${captured.url}\n\nVISIBLE SCREEN TEXT:\n${captured.text}`;
+      if (!me) {
+        notify(`Captured "${safeTitle}". Sign in to analyse this screen with AI.`);
+        setAuthModalOpen(true);
+        return;
+      }
+      if (!me.subscription.isPremium) {
+        notify(`Captured "${safeTitle}". Activate Pro to analyse this screen with AI.`);
+        setDashboardSection('subscription');
+        setView('dashboard');
+        return;
+      }
+      void handleAnalyzeCurrentPage(formatted);
+    };
+
+    processCapture();
+    window.addEventListener('linki-native-capture', processCapture);
+    return () => window.removeEventListener('linki-native-capture', processCapture);
+  }, [activeTabId, handleAnalyzeCurrentPage, me, notify, profiles]);
 
   const handleRunNetworkAnalysis = async (sourceIds?: string[]) => {
     if (!me) {
@@ -602,7 +644,7 @@ export default function App() {
               if (typeof window !== 'undefined' && window.innerWidth < 1024) setAiSidebarOpen(false);
               setAuthModalOpen(true);
             }}
-            onAnalyzeCurrentPage={() => void handleAnalyzeCurrentPage()}
+            onAnalyzeCurrentPage={(customText) => void handleAnalyzeCurrentPage(customText)}
             onRunNetworkAnalysis={() => void handleRunNetworkAnalysis()}
             onQuickPrompt={(prompt) => {
               setAiSidebarOpen(true);

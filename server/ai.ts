@@ -611,3 +611,98 @@ Strict rules:
     }));
 }
 
+export interface WebSearchResultItem {
+  title: string;
+  url: string;
+  domain: string;
+}
+
+export interface WebSearchResponse {
+  query: string;
+  summary: string;
+  results: WebSearchResultItem[];
+  searchedAt: string;
+}
+
+function isSafeHttpUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+export async function searchWebWithAi(
+  state: DatabaseState,
+  userId: string | null,
+  query: string,
+): Promise<WebSearchResponse> {
+  assertAiKey();
+  const cleanQuery = query.trim().slice(0, 240);
+  if (!cleanQuery) {
+    throw new Error('Please enter a search query.');
+  }
+
+  const model = state.ai_settings.activeModel || 'gemini-helium';
+  const prompt = `Search the web for: "${cleanQuery}"
+
+Provide a clear, factual, easy-to-scan overview answering this query directly for a business user browsing inside Linki.
+Include concrete details, key companies/profiles/pages found, and practical next steps when relevant.
+Write concise short paragraphs and plain bullet lines starting with "- ". Do not invent URLs or facts.`;
+
+  const interaction = await ai.interactions.create({
+    model,
+    input: prompt,
+    system_instruction:
+      'You are the built-in web search engine inside the Linki browser. Use Google Search grounding to return accurate, up-to-date summaries with verified web citations.',
+    tools: [{ type: 'google_search' }],
+    store: false,
+  });
+
+  const summary = (interaction.output_text || '').trim();
+  const seen = new Set<string>();
+  const results: WebSearchResultItem[] = [];
+
+  for (const step of interaction.steps ?? []) {
+    if (step.type === 'model_output') {
+      for (const block of step.content ?? []) {
+        if (block.type === 'text') {
+          for (const ann of block.annotations ?? []) {
+            if (ann.type === 'url_citation' && ann.url && isSafeHttpUrl(ann.url)) {
+              const normalized = ann.url.trim();
+              if (seen.has(normalized)) continue;
+              seen.add(normalized);
+              let domain = normalized;
+              try {
+                domain = new URL(normalized).hostname.replace(/^www\./i, '');
+              } catch {
+                // keep normalized
+              }
+              results.push({
+                title: (ann.title || domain).trim().slice(0, 140),
+                url: normalized,
+                domain,
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (!summary && results.length === 0) {
+    throw new Error('Search returned no results. Please try a different query.');
+  }
+
+  if (userId) {
+    recordAiUsage(state, userId, 'page_analysis', model, prompt, summary);
+  }
+
+  return {
+    query: cleanQuery,
+    summary,
+    results: results.slice(0, 12),
+    searchedAt: nowIso(),
+  };
+}

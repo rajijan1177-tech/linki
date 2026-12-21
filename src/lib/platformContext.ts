@@ -238,6 +238,15 @@ export function detectPlatform(rawUrl: string | undefined): PlatformProfile {
   ) {
     return { id: 'directory', ...PLATFORM_DEFINITIONS.directory };
   }
+  if (rawUrl.startsWith('demo://search')) {
+    return {
+      id: 'google',
+      ...PLATFORM_DEFINITIONS.google,
+      blocksIframe: false,
+      summary:
+        'Live in-app web search powered by grounded citations and matched against your authorised Linki workspace directories.',
+    };
+  }
   try {
     const host = new URL(rawUrl).hostname.toLowerCase();
     for (const entry of BLOCKED_HOST_PATTERNS) {

@@ -61,43 +61,21 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Apply native Android system-bar & cutout safe-area insets
+      - name: Install native Android WebView browser & safe-area insets
         run: |
-          cat > android/app/src/main/java/com/linki/app/MainActivity.java <<'EOF'
-          package com.linki.app;
-
-          import android.graphics.Color;
-          import android.os.Bundle;
-          import android.view.View;
-          import androidx.core.graphics.Insets;
-          import androidx.core.view.ViewCompat;
-          import androidx.core.view.WindowCompat;
-          import androidx.core.view.WindowInsetsCompat;
-          import com.getcapacitor.BridgeActivity;
-
-          public class MainActivity extends BridgeActivity {
-            @Override
-            protected void onCreate(Bundle savedInstanceState) {
-              super.onCreate(savedInstanceState);
-              WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
-                .setAppearanceLightStatusBars(true);
-              WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
-                .setAppearanceLightNavigationBars(true);
-              View root = findViewById(android.R.id.content);
-              if (root != null) {
-                root.setBackgroundColor(Color.parseColor("#F1F3F6"));
-                ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
-                  Insets bars = insets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
-                  );
-                  v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-                  return insets;
-                });
-                ViewCompat.requestApplyInsets(root);
-              }
+          cp android-native/MainActivity.java android/app/src/main/java/com/linki/app/MainActivity.java
+          cp android-native/LinkiBrowserActivity.java android/app/src/main/java/com/linki/app/LinkiBrowserActivity.java
+          node -e "
+            const fs = require('fs');
+            const manifestPath = 'android/app/src/main/AndroidManifest.xml';
+            let xml = fs.readFileSync(manifestPath, 'utf8');
+            if (!xml.includes('LinkiBrowserActivity')) {
+              const entry = '        <activity android:name=\".LinkiBrowserActivity\" android:exported=\"false\" android:configChanges=\"orientation|screenSize|keyboardHidden\" android:theme=\"@style/AppTheme.NoActionBar\" />\n';
+              xml = xml.replace('</application>', entry + '    </application>');
+              fs.writeFileSync(manifestPath, xml, 'utf8');
+              console.log('Registered LinkiBrowserActivity in AndroidManifest.xml');
             }
-          }
-          EOF
+          "
 
       - name: Accept Android SDK licenses if needed
         run: yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
