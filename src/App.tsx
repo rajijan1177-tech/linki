@@ -8,6 +8,7 @@ import type {
   BrowserDownloadItem,
   BrowserHistoryItem,
   BrowserTab,
+  BusinessProfile,
   EnrichedRecommendation,
   FollowUpReminder,
   MePayload,
@@ -18,7 +19,8 @@ import type {
 } from './types.ts';
 import { AuthGate } from './components/AuthGate.tsx';
 import { BrowserShell } from './components/BrowserShell.tsx';
-import { AiSidebar } from './components/AiSidebar.tsx';
+import { AiSidebar, type AiSidebarTab } from './components/AiSidebar.tsx';
+import type { CapturedScreenPayload } from './components/GuidedMatchPanel.tsx';
 import { UserDashboard, type DashboardSection } from './components/UserDashboard.tsx';
 import { AdminPortal } from './components/AdminPortal.tsx';
 import { NetworkAnalysisModal, type AnalysisProgressState } from './components/NetworkAnalysisModal.tsx';
@@ -117,6 +119,16 @@ export default function App() {
   const [aiSidebarOpen, setAiSidebarOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : false,
   );
+  const [aiSidebarTab, setAiSidebarTab] = useState<AiSidebarTab>('match');
+  const [capturedScreen, setCapturedScreen] = useState<CapturedScreenPayload | null>(null);
+  const [localProfileDraft, setLocalProfileDraft] = useState<Partial<BusinessProfile> | null>(() => {
+    try {
+      const saved = window.localStorage.getItem('uab_local_profile_draft');
+      return saved ? (JSON.parse(saved) as Partial<BusinessProfile>) : null;
+    } catch {
+      return null;
+    }
+  });
 
   // Public authorised directory sources
   const [sources, setSources] = useState<AuthorisedDataSource[]>([]);
@@ -418,26 +430,43 @@ export default function App() {
       if (captured.url && (captured.url.startsWith('https://') || captured.url.startsWith('http://'))) {
         handleNavigate(activeTabId, captured.url, safeTitle);
       }
+      setCapturedScreen({
+        url: captured.url,
+        title: safeTitle,
+        text: captured.text,
+        capturedAt: new Date().toISOString(),
+      });
+      setAiSidebarTab('match');
       setAiSidebarOpen(true);
-      const formatted = `CAPTURED FROM LINKI NATIVE BROWSER\nPage Title: ${safeTitle}\nPage URL: ${captured.url}\n\nVISIBLE SCREEN TEXT:\n${captured.text}`;
-      if (!me) {
-        notify(`Captured "${safeTitle}". Sign in to analyse this screen with AI.`);
-        setAuthModalOpen(true);
-        return;
-      }
-      if (!me.subscription.isPremium) {
-        notify(`Captured "${safeTitle}". Activate Pro to analyse this screen with AI.`);
-        setDashboardSection('subscription');
-        setView('dashboard');
-        return;
-      }
-      void handleAnalyzeCurrentPage(formatted);
+      notify(`Screen captured — shortlisted matches ready.`);
     };
 
     processCapture();
     window.addEventListener('linki-native-capture', processCapture);
     return () => window.removeEventListener('linki-native-capture', processCapture);
-  }, [activeTabId, handleAnalyzeCurrentPage, me, notify, profiles]);
+  }, [activeTabId, notify, profiles]);
+
+  const effectiveBusinessProfile: Partial<BusinessProfile> | null =
+    me?.businessProfile?.companyName || me?.businessProfile?.preferredReferrals
+      ? me.businessProfile
+      : localProfileDraft || me?.businessProfile || null;
+
+  const handleUpdateLocalProfile = (draft: Partial<BusinessProfile>) => {
+    setLocalProfileDraft(draft);
+    try {
+      window.localStorage.setItem('uab_local_profile_draft', JSON.stringify(draft));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleSaveProfileToAccount = async (draft: Partial<BusinessProfile>) => {
+    await apiRequest('/api/business-profile', {
+      method: 'PUT',
+      body: JSON.stringify(draft),
+    });
+    await loadAuthenticatedWorkspace();
+  };
 
   const handleRunNetworkAnalysis = async (sourceIds?: string[]) => {
     if (!me) {
@@ -647,6 +676,7 @@ export default function App() {
             onAnalyzeCurrentPage={(customText) => void handleAnalyzeCurrentPage(customText)}
             onRunNetworkAnalysis={() => void handleRunNetworkAnalysis()}
             onQuickPrompt={(prompt) => {
+              setAiSidebarTab('chat');
               setAiSidebarOpen(true);
               void handleSendChat(prompt);
             }}
@@ -655,8 +685,12 @@ export default function App() {
 
           <AiSidebar
             open={aiSidebarOpen}
+            activeTab={aiSidebarTab}
+            onTabChange={setAiSidebarTab}
             isSignedIn={Boolean(me)}
             subscription={me?.subscription || null}
+            businessProfile={effectiveBusinessProfile}
+            capturedScreen={capturedScreen}
             activeTabTitle={activeTab?.title || 'New Tab'}
             activeTabUrl={activeTab?.url || 'demo://new-tab'}
             conversations={conversations}
@@ -673,7 +707,18 @@ export default function App() {
             }}
             onSelectConversation={handleSelectConversation}
             onRunNetworkAnalysis={() => void handleRunNetworkAnalysis()}
-            onAnalyzeCurrentPage={(customText) => void handleAnalyzeCurrentPage(customText)}
+            onAnalyzeCurrentPage={(customText) => {
+              setAiSidebarTab('chat');
+              void handleAnalyzeCurrentPage(customText);
+            }}
+            onUpdateLocalProfile={handleUpdateLocalProfile}
+            onSaveProfileToAccount={handleSaveProfileToAccount}
+            onOpenPortalUrl={(url, title) => {
+              if (activeTab) {
+                handleNavigate(activeTab.id, url, title);
+              }
+            }}
+            onSetCapturedScreen={setCapturedScreen}
             onOpenDashboard={(sec) => {
               if (typeof window !== 'undefined' && window.innerWidth < 1024) setAiSidebarOpen(false);
               handleOpenDashboard(sec);
@@ -682,6 +727,7 @@ export default function App() {
               if (typeof window !== 'undefined' && window.innerWidth < 1024) setAiSidebarOpen(false);
               setAuthModalOpen(true);
             }}
+            onNotify={notify}
           />
         </>
       )}

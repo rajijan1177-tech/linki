@@ -358,7 +358,7 @@ public class LinkiBrowserActivity extends AppCompatActivity {
     String js = "(function(){"
       + "try {"
       + "  var txt = (document.body && document.body.innerText) ? document.body.innerText : '';"
-      + "  txt = txt.replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, 7500);"
+      + "  txt = txt.replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, 12000);"
       + "  return JSON.stringify({ url: location.href, title: document.title || location.hostname, text: txt });"
       + "} catch (e) {"
       + "  return JSON.stringify({ url: location.href, title: document.title || '', text: '' });"

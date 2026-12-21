@@ -11,13 +11,20 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import type { AiConversation, AiMessage, SubscriptionInfo } from '../types.ts';
+import type { AiConversation, AiMessage, BusinessProfile, SubscriptionInfo } from '../types.ts';
 import { detectPlatform } from '../lib/platformContext.ts';
+import { GuidedMatchPanel, type CapturedScreenPayload } from './GuidedMatchPanel.tsx';
+
+export type AiSidebarTab = 'match' | 'chat';
 
 interface AiSidebarProps {
   open: boolean;
+  activeTab: AiSidebarTab;
+  onTabChange: (tab: AiSidebarTab) => void;
   isSignedIn: boolean;
   subscription: SubscriptionInfo | null;
+  businessProfile: Partial<BusinessProfile> | null;
+  capturedScreen: CapturedScreenPayload | null;
   activeTabTitle: string;
   activeTabUrl: string;
   conversations: AiConversation[];
@@ -31,8 +38,13 @@ interface AiSidebarProps {
   onSelectConversation: (id: string) => Promise<void>;
   onRunNetworkAnalysis: () => void;
   onAnalyzeCurrentPage: (customContent?: string) => void;
+  onUpdateLocalProfile: (draft: Partial<BusinessProfile>) => void;
+  onSaveProfileToAccount: (draft: Partial<BusinessProfile>) => Promise<void>;
+  onOpenPortalUrl: (url: string, title?: string) => void;
+  onSetCapturedScreen: (payload: CapturedScreenPayload | null) => void;
   onOpenDashboard: (section: string) => void;
   onOpenAuth: () => void;
+  onNotify: (msg: string) => void;
 }
 
 export function AiSidebar(props: AiSidebarProps) {
@@ -114,8 +126,51 @@ export function AiSidebar(props: AiSidebarProps) {
         </div>
       </div>
 
-      {/* LOCKED VIEW WHEN FREE OR EXPIRED OR SIGNED OUT */}
-      {!isSignedIn || !isPremium ? (
+      {/* Match | Chat Tab Switcher */}
+      <div className="flex shrink-0 border-b border-slate-200 bg-slate-50/70 px-3 pt-2 dark:border-slate-800 dark:bg-slate-900/40">
+        <button
+          type="button"
+          onClick={() => props.onTabChange('match')}
+          className={`flex-1 border-b-2 pb-2 text-xs font-semibold transition-colors ${
+            props.activeTab === 'match'
+              ? 'border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+          }`}
+        >
+          Match Queue
+        </button>
+        <button
+          type="button"
+          onClick={() => props.onTabChange('chat')}
+          className={`flex-1 border-b-2 pb-2 text-xs font-semibold transition-colors ${
+            props.activeTab === 'chat'
+              ? 'border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+          }`}
+        >
+          AI Chat
+        </button>
+      </div>
+
+      {/* MATCH QUEUE TAB — Instant zero-quota keyword queue & grid shortlist */}
+      {props.activeTab === 'match' ? (
+        <GuidedMatchPanel
+          activeTabUrl={props.activeTabUrl}
+          businessProfile={props.businessProfile}
+          capturedScreen={props.capturedScreen}
+          isSignedIn={isSignedIn}
+          isPremium={isPremium}
+          onUpdateLocalProfile={props.onUpdateLocalProfile}
+          onSaveProfileToAccount={props.onSaveProfileToAccount}
+          onOpenPortalUrl={props.onOpenPortalUrl}
+          onSetCapturedScreen={props.onSetCapturedScreen}
+          onRefineWithAi={(text) => {
+            props.onTabChange('chat');
+            props.onAnalyzeCurrentPage(text);
+          }}
+          onNotify={props.onNotify}
+        />
+      ) : !isSignedIn || !isPremium ? (
         <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
             <Lock className="h-5 w-5" />
