@@ -102,7 +102,27 @@ public class MainActivity extends BridgeActivity {
           candidate = "https://duckduckgo.com";
         }
         Intent intent = new Intent(MainActivity.this, LinkiBrowserActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        intent.putExtra(LinkiBrowserActivity.EXTRA_RESUME_ONLY, false);
         intent.putExtra(LinkiBrowserActivity.EXTRA_URL, candidate);
+        startActivity(intent);
+      });
+    }
+
+    @JavascriptInterface
+    public void returnToBrowser() {
+      runOnUiThread(() -> {
+        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        if (webView == null || !isAllowedHost(webView.getUrl())) {
+          return;
+        }
+        Intent intent = new Intent(MainActivity.this, LinkiBrowserActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        intent.putExtra(LinkiBrowserActivity.EXTRA_RESUME_ONLY, true);
+        String fallbackUrl = LinkiBrowserActivity.getLastActiveUrl();
+        if (fallbackUrl != null && (fallbackUrl.startsWith("https://") || fallbackUrl.startsWith("http://"))) {
+          intent.putExtra(LinkiBrowserActivity.EXTRA_URL, fallbackUrl);
+        }
         startActivity(intent);
       });
     }

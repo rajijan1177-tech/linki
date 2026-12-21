@@ -7,6 +7,7 @@ export interface NativeCapturedPage {
 interface LinkiAndroidInterface {
   isNativeBrowser?: () => boolean;
   openBrowser?: (url: string) => void;
+  returnToBrowser?: () => void;
   consumeCapturedPage?: () => string;
 }
 
@@ -31,6 +32,24 @@ export function openNativeBrowser(url: string): boolean {
   try {
     bridge.openBrowser(url);
     return true;
+  } catch {
+    return false;
+  }
+}
+
+export function returnToNativeBrowser(fallbackUrl?: string): boolean {
+  const bridge = getBridge();
+  if (!bridge) return false;
+  try {
+    if (typeof bridge.returnToBrowser === 'function') {
+      bridge.returnToBrowser();
+      return true;
+    }
+    if (fallbackUrl && /^https?:\/\//i.test(fallbackUrl) && typeof bridge.openBrowser === 'function') {
+      bridge.openBrowser(fallbackUrl);
+      return true;
+    }
+    return false;
   } catch {
     return false;
   }

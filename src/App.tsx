@@ -26,7 +26,11 @@ import { AdminPortal } from './components/AdminPortal.tsx';
 import { NetworkAnalysisModal, type AnalysisProgressState } from './components/NetworkAnalysisModal.tsx';
 import { TopMatchesModal } from './components/TopMatchesModal.tsx';
 import { detectPlatform } from './lib/platformContext.ts';
-import { consumeNativeCapture } from './lib/nativeAndroid.ts';
+import {
+  consumeNativeCapture,
+  isNativeAndroidBrowser,
+  returnToNativeBrowser,
+} from './lib/nativeAndroid.ts';
 
 type AppView = 'browser' | 'dashboard' | 'admin';
 
@@ -121,6 +125,7 @@ export default function App() {
   );
   const [aiSidebarTab, setAiSidebarTab] = useState<AiSidebarTab>('match');
   const [capturedScreen, setCapturedScreen] = useState<CapturedScreenPayload | null>(null);
+  const [openedFromNativeCapture, setOpenedFromNativeCapture] = useState(false);
   const [localProfileDraft, setLocalProfileDraft] = useState<Partial<BusinessProfile> | null>(() => {
     try {
       const saved = window.localStorage.getItem('uab_local_profile_draft');
@@ -436,6 +441,7 @@ export default function App() {
         text: captured.text,
         capturedAt: new Date().toISOString(),
       });
+      setOpenedFromNativeCapture(true);
       setAiSidebarTab('match');
       setAiSidebarOpen(true);
       notify(`Screen captured — shortlisted matches ready.`);
@@ -698,7 +704,13 @@ export default function App() {
             messages={chatMessages}
             sending={chatSending}
             error={chatError}
-            onClose={() => setAiSidebarOpen(false)}
+            onClose={() => {
+              setAiSidebarOpen(false);
+              if (openedFromNativeCapture && isNativeAndroidBrowser()) {
+                setOpenedFromNativeCapture(false);
+                returnToNativeBrowser(capturedScreen?.url || activeTab?.url);
+              }
+            }}
             onSendMessage={handleSendChat}
             onNewConversation={() => {
               setActiveConversationId(null);

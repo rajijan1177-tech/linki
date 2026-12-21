@@ -17,6 +17,7 @@ import {
   Search,
   Settings,
   Shield,
+  Sparkles,
   Sun,
   Trash2,
   User,
@@ -39,7 +40,11 @@ import {
   normalizeSmartInput,
 } from '../lib/platformContext.ts';
 import { InAppSearchView } from './InAppSearchView.tsx';
-import { isNativeAndroidBrowser, openNativeBrowser } from '../lib/nativeAndroid.ts';
+import {
+  isNativeAndroidBrowser,
+  openNativeBrowser,
+  returnToNativeBrowser,
+} from '../lib/nativeAndroid.ts';
 
 interface BrowserShellProps {
   tabs: BrowserTab[];
@@ -157,11 +162,10 @@ export function BrowserShell(props: BrowserShellProps) {
     e.preventDefault();
     if (!activeTab) return;
     const target = normalizeInputUrl(addressInput);
+    props.onNavigate(activeTab.id, target);
     if (isNativeAndroid && (target.startsWith('https://') || target.startsWith('http://'))) {
       openNativeBrowser(target);
-      return;
     }
-    props.onNavigate(activeTab.id, target);
   };
 
   const toggleDrawer = (mode: DrawerMode) => {
@@ -578,168 +582,79 @@ export function BrowserShell(props: BrowserShellProps) {
 
         {/* Main Website Viewport */}
         <div className="min-w-0 flex-1 overflow-y-auto bg-[#F7F8FA] dark:bg-[#0B0F17]">
-          {/* NEW TAB LAUNCHPAD */}
+          {/* MINIMAL GOOGLE-STYLE NEW TAB HOMEPAGE */}
           {activeTab?.url === 'demo://new-tab' && (
-            <div className="mx-auto max-w-4xl px-6 py-12">
-              <div className="mb-8 text-center">
-                <h1 className="font-display text-3xl font-semibold tracking-tight text-slate-900 text-balance dark:text-white">
+            <div className="flex min-h-[calc(100dvh-6.5rem)] w-full flex-col items-center justify-center px-5 pb-16">
+              <div className="w-full max-w-xl text-center">
+                <h1 className="font-display text-4xl font-semibold tracking-tight text-slate-900 sm:text-5xl dark:text-white">
                   Linki
                 </h1>
-                <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                  Browse any website normally. Open the AI Assistant to analyse authorised pages and discover high-value connections.
-                </p>
 
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (!activeTab) return;
                     const target = normalizeInputUrl(searchTerm);
+                    props.onNavigate(activeTab.id, target);
                     if (isNativeAndroid && (target.startsWith('https://') || target.startsWith('http://'))) {
                       openNativeBrowser(target);
-                      return;
                     }
-                    props.onNavigate(activeTab.id, target);
                   }}
-                  className="mx-auto mt-6 flex max-w-xl items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xs focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-600/15 dark:border-slate-800 dark:bg-[#111827]"
+                  className="mx-auto mt-7 flex h-12 w-full items-center gap-2 rounded-full border border-slate-200 bg-white px-4 shadow-sm transition-shadow focus-within:border-blue-500 focus-within:shadow-md dark:border-slate-700 dark:bg-[#111827]"
                 >
-                  <Search className="ml-2.5 h-4 w-4 shrink-0 text-slate-400" />
+                  <Search className="h-4 w-4 shrink-0 text-slate-400" />
                   <input
                     type="text"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Enter a website URL or search term…"
-                    className="min-w-0 flex-1 bg-transparent px-1 py-1.5 text-sm text-slate-900 outline-none dark:text-white"
+                    placeholder="Search the web or enter URL"
+                    aria-label="Search the web or enter URL"
+                    className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-white"
                   />
                   <button
                     type="submit"
-                    className="rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-blue-700 whitespace-nowrap shrink-0"
+                    className="rounded-full bg-blue-600 px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-blue-700 whitespace-nowrap shrink-0"
                   >
-                    Go
+                    Search
                   </button>
                 </form>
 
-                {isNativeAndroid && (
-                  <div className="mx-auto mt-3 flex justify-center">
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+                  {isNativeAndroid && (
                     <button
                       type="button"
                       onClick={() => openNativeBrowser('https://duckduckgo.com')}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-medium text-blue-700 transition-colors hover:bg-blue-100 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200"
                     >
                       <Globe className="h-3.5 w-3.5" />
-                      Open Live Browser (Log in to any site &amp; Analyse Screen)
+                      Live Browser
                     </button>
-                  </div>
-                )}
-
-                {/* App-specialised modes quick switcher */}
-                <div className="mx-auto mt-5 flex max-w-2xl flex-wrap items-center justify-center gap-2 text-xs">
-                  <span className="text-slate-400">App modes:</span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => props.onToggleAiSidebar()}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-600 dark:border-slate-700 dark:bg-[#111827] dark:text-slate-200"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                    Match Queue
+                  </button>
                   {PLATFORM_LAUNCH_APPS.map((app) => (
                     <button
                       key={app.id}
                       type="button"
                       onClick={() => {
-                        if (isNativeAndroid) {
-                          openNativeBrowser(app.url);
-                        } else if (activeTab) {
+                        if (activeTab) {
                           props.onNavigate(activeTab.id, app.url, app.name);
                         }
+                        if (isNativeAndroid) {
+                          openNativeBrowser(app.url);
+                        }
                       }}
-                      className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-600 dark:border-slate-800 dark:bg-[#111827] dark:text-slate-200 dark:hover:border-blue-800 dark:hover:text-blue-400"
+                      className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-blue-300 hover:text-blue-600 dark:border-slate-700 dark:bg-[#111827] dark:text-slate-300 dark:hover:border-blue-700 dark:hover:text-blue-400"
                     >
                       {app.name}
                     </button>
                   ))}
-                </div>
-              </div>
-
-              {/* Quick Actions & Authorised Portals */}
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
-                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    Authorised demonstration directories
-                  </div>
-                  <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
-                    {sources.filter((s) => s.sourceType !== 'user_supplied').map((src) => (
-                      <button
-                        key={src.id}
-                        type="button"
-                        onClick={() => activeTab && props.onNavigate(activeTab.id, src.baseUrl, src.name)}
-                        className="flex w-full items-center justify-between gap-3 py-3 text-left transition-colors hover:text-blue-600 dark:hover:text-blue-400"
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-medium text-slate-900 dark:text-white">
-                            {src.name}
-                          </div>
-                          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                            {src.profileCount} sample profiles · Explicitly labelled demo data
-                          </div>
-                        </div>
-                        <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
-                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    Networking intelligence shortcuts
-                  </div>
-                  <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
-                    <button
-                      type="button"
-                      onClick={props.onRunNetworkAnalysis}
-                      className="flex w-full items-center justify-between py-3 text-left text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
-                    >
-                      <span>Analyse My Network</span>
-                      <ChevronRight className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => props.onOpenDashboard('profile')}
-                      className="flex w-full items-center justify-between py-3 text-left text-sm font-medium text-slate-800 hover:text-blue-600 dark:text-slate-100 dark:hover:text-blue-400"
-                    >
-                      <span>Set up My Business Profile</span>
-                      <ChevronRight className="h-4 w-4 text-slate-400" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => props.onOpenDashboard('recommendations')}
-                      className="flex w-full items-center justify-between py-3 text-left text-sm font-medium text-slate-800 hover:text-blue-600 dark:text-slate-100 dark:hover:text-blue-400"
-                    >
-                      <span>View Recommended Connections</span>
-                      <ChevronRight className="h-4 w-4 text-slate-400" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => props.onOpenDashboard('pipeline')}
-                      className="flex w-full items-center justify-between py-3 text-left text-sm font-medium text-slate-800 hover:text-blue-600 dark:text-slate-100 dark:hover:text-blue-400"
-                    >
-                      <span>Open Connection Pipeline & Follow-ups</span>
-                      <ChevronRight className="h-4 w-4 text-slate-400" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-8 grid grid-cols-1 gap-4 border-t border-slate-200 pt-6 text-xs text-slate-500 sm:grid-cols-3 dark:border-slate-800 dark:text-slate-400">
-                <div>
-                  <div className="font-semibold text-slate-800 dark:text-slate-200">Universal compatibility</div>
-                  <p className="mt-1 leading-relaxed">
-                    Designed for any networking site, directory, or company web portal using approved APIs or user-supplied data.
-                  </p>
-                </div>
-                <div>
-                  <div className="font-semibold text-slate-800 dark:text-slate-200">Human in control</div>
-                  <p className="mt-1 leading-relaxed">
-                    The AI recommends connections and drafts messages. It never sends requests or messages automatically.
-                  </p>
-                </div>
-                <div>
-                  <div className="font-semibold text-slate-800 dark:text-slate-200">Free browser guarantee</div>
-                  <p className="mt-1 leading-relaxed">
-                    Normal browsing, tabs, bookmarks, history, and downloads stay usable even if a subscription expires.
-                  </p>
                 </div>
               </div>
             </div>
@@ -757,11 +672,10 @@ export function BrowserShell(props: BrowserShellProps) {
                 )
               }
               onOpenUrl={(url, title) => {
+                props.onNavigate(activeTab.id, url, title);
                 if (isNativeAndroid && /^https?:\/\//i.test(url)) {
                   openNativeBrowser(url);
-                  return;
                 }
-                props.onNavigate(activeTab.id, url, title);
               }}
               onAnalyzeResults={(contextText) => props.onAnalyzeCurrentPage(contextText)}
             />
@@ -975,10 +889,10 @@ export function BrowserShell(props: BrowserShellProps) {
                 {isNativeAndroid ? (
                   <button
                     type="button"
-                    onClick={() => openNativeBrowser(activeTab.url)}
+                    onClick={() => returnToNativeBrowser(activeTab.url)}
                     className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline whitespace-nowrap dark:text-blue-400"
                   >
-                    Open in Linki Browser
+                    Return to live page
                     <ExternalLink className="h-3 w-3" />
                   </button>
                 ) : (
@@ -1049,10 +963,10 @@ export function BrowserShell(props: BrowserShellProps) {
                       {isNativeAndroid ? (
                         <button
                           type="button"
-                          onClick={() => openNativeBrowser(activeTab.url)}
+                          onClick={() => returnToNativeBrowser(activeTab.url)}
                           className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700"
                         >
-                          Open {activePlatform.name} in Linki Browser
+                          Return to live {activePlatform.name} page
                           <ExternalLink className="h-3.5 w-3.5" />
                         </button>
                       ) : (

@@ -1,6 +1,7 @@
 package com.linki.app;
 
 import android.annotation.SuppressLint;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -48,8 +49,10 @@ import java.net.URLEncoder;
 public class LinkiBrowserActivity extends AppCompatActivity {
 
   public static final String EXTRA_URL = "extra_url";
+  public static final String EXTRA_RESUME_ONLY = "extra_resume_only";
 
   private static volatile String pendingCaptureJson = null;
+  private static volatile String lastActiveUrl = null;
 
   public static String consumePendingCapture() {
     String value = pendingCaptureJson;
@@ -68,6 +71,11 @@ public class LinkiBrowserActivity extends AppCompatActivity {
   private Button backBtn;
   private Button forwardBtn;
   private Button analyseBtn;
+  private String currentLoadedUrl = "";
+
+  public static String getLastActiveUrl() {
+    return lastActiveUrl;
+  }
 
   @SuppressLint("SetJavaScriptEnabled")
   @Override
@@ -270,7 +278,7 @@ public class LinkiBrowserActivity extends AppCompatActivity {
     homeBtn.setPadding(dp(12), dp(8), dp(12), dp(8));
     homeBtn.setMinHeight(0);
     homeBtn.setMinimumHeight(0);
-    homeBtn.setOnClickListener(v -> finish());
+    homeBtn.setOnClickListener(v -> bringMainActivityToFront());
 
     hostLabel = new TextView(this);
     hostLabel.setText("Linki Browser");
@@ -327,11 +335,46 @@ public class LinkiBrowserActivity extends AppCompatActivity {
 
     String initialUrl = getIntent() != null ? getIntent().getStringExtra(EXTRA_URL) : null;
     String safeStart = normalizeInput(initialUrl != null ? initialUrl : "https://duckduckgo.com");
+    currentLoadedUrl = safeStart;
+    lastActiveUrl = safeStart;
     updateChrome(safeStart);
     webView.loadUrl(safeStart);
   }
 
+  @Override
+  protected void onNewIntent(Intent intent) {
+    super.onNewIntent(intent);
+    setIntent(intent);
+    if (intent == null || webView == null) return;
+    boolean resumeOnly = intent.getBooleanExtra(EXTRA_RESUME_ONLY, false);
+    if (resumeOnly) {
+      // Preserve exact live page, login session, and scroll position with zero reload.
+      return;
+    }
+    String rawUrl = intent.getStringExtra(EXTRA_URL);
+    if (rawUrl == null || rawUrl.trim().isEmpty()) {
+      return;
+    }
+    String target = normalizeInput(rawUrl);
+    if (!target.equals(currentLoadedUrl)) {
+      currentLoadedUrl = target;
+      lastActiveUrl = target;
+      updateChrome(target);
+      webView.loadUrl(target);
+    }
+  }
+
+  private void bringMainActivityToFront() {
+    Intent mainIntent = new Intent(this, MainActivity.class);
+    mainIntent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    startActivity(mainIntent);
+  }
+
   private void updateChrome(String url) {
+    if (url != null) {
+      currentLoadedUrl = url;
+      lastActiveUrl = url;
+    }
     if (url != null && !addressBar.hasFocus()) {
       addressBar.setText(url);
     }
@@ -381,8 +424,14 @@ public class LinkiBrowserActivity extends AppCompatActivity {
           return;
         }
         pendingCaptureJson = obj.toString();
-        setResult(RESULT_OK);
-        finish();
+        String capturedUrl = obj.optString("url", "");
+        if (!capturedUrl.isEmpty()) {
+          currentLoadedUrl = capturedUrl;
+          lastActiveUrl = capturedUrl;
+        }
+        analyseBtn.setEnabled(true);
+        analyseBtn.setText("Analyse Screen");
+        bringMainActivityToFront();
       } catch (JSONException | IllegalStateException err) {
         Toast.makeText(this, "Could not read this screen. Try again after the page finishes loading.", Toast.LENGTH_SHORT).show();
         analyseBtn.setEnabled(true);
