@@ -1,0 +1,321 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened global primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'rajijan1177@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidStringList(listVal, maxSize) {
+      return listVal is list &&
+        listVal.size() <= maxSize &&
+        (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 500));
+    }
+
+    // 3. Entity Validation Blueprints (no resource/diff calls inside helpers)
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'fullName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'fullName', 'photoURL', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.email is string && data.email.size() <= 200 &&
+        data.fullName is string && data.fullName.size() <= 120 &&
+        isValidOptionalString(data, 'photoURL', 500) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBusinessProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'companyName', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ownerId', 'name', 'companyName', 'businessCategory', 'industry',
+          'products', 'services', 'description', 'targetCustomers',
+          'preferredReferrals', 'geographicServiceArea', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
+        isValidOptionalString(data, 'name', 120) &&
+        data.companyName is string && data.companyName.size() <= 160 &&
+        isValidOptionalString(data, 'businessCategory', 160) &&
+        isValidOptionalString(data, 'industry', 160) &&
+        isValidOptionalString(data, 'products', 800) &&
+        isValidOptionalString(data, 'services', 800) &&
+        isValidOptionalString(data, 'description', 1500) &&
+        isValidOptionalString(data, 'targetCustomers', 800) &&
+        isValidOptionalString(data, 'preferredReferrals', 800) &&
+        isValidOptionalString(data, 'geographicServiceArea', 200) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMatchQueue(data, userId) {
+      return data.keys().hasAll(['ownerId', 'portalId', 'customKeywords', 'completedUrls', 'sentNames', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'portalId', 'customKeywords', 'completedUrls', 'sentNames', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
+        data.portalId is string && data.portalId in ['bni_connect', 'linkedin', 'instagram', 'web'] &&
+        isValidStringList(data.customKeywords, 50) &&
+        isValidStringList(data.completedUrls, 100) &&
+        isValidStringList(data.sentNames, 200) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserActivityLog(data, userId) {
+      return data.keys().hasAll(['ownerId', 'category', 'action', 'details', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'category', 'action', 'details', 'createdAt']) &&
+        data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
+        data.category is string && data.category in ['profile', 'queue', 'capture', 'outreach', 'system'] &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 120 &&
+        data.details is string && data.details.size() <= 400 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDemoDirectory(data, dirId) {
+      return data.keys().hasAll(['id', 'name', 'sourceType', 'description', 'baseUrl', 'isDemonstration', 'profileCount', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'sourceType', 'description', 'baseUrl', 'isDemonstration', 'profileCount', 'updatedAt']) &&
+        data.id is string && data.id == dirId && isValidId(data.id) &&
+        data.name is string && data.name.size() <= 160 &&
+        data.sourceType is string && data.sourceType.size() <= 60 &&
+        data.description is string && data.description.size() <= 500 &&
+        data.baseUrl is string && data.baseUrl.size() <= 300 &&
+        data.isDemonstration is bool &&
+        data.profileCount is number && data.profileCount >= 0 && data.profileCount <= 100000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDemoProfile(data, profileId) {
+      return data.keys().hasAll(['id', 'sourceId', 'memberName', 'companyName', 'businessCategory', 'location', 'isDemonstration', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'sourceId', 'memberName', 'companyName', 'roleTitle',
+          'businessCategory', 'industry', 'location', 'description',
+          'targetCustomers', 'referralNeeds', 'isDemonstration', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == profileId && isValidId(data.id) &&
+        data.sourceId is string && isValidId(data.sourceId) &&
+        data.memberName is string && data.memberName.size() <= 120 &&
+        data.companyName is string && data.companyName.size() <= 160 &&
+        isValidOptionalString(data, 'roleTitle', 120) &&
+        data.businessCategory is string && data.businessCategory.size() <= 160 &&
+        isValidOptionalString(data, 'industry', 160) &&
+        data.location is string && data.location.size() <= 160 &&
+        isValidOptionalString(data, 'description', 800) &&
+        isValidOptionalString(data, 'targetCustomers', 400) &&
+        isValidOptionalString(data, 'referralNeeds', 400) &&
+        data.isDemonstration is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDemoPlan(data, planId) {
+      return data.keys().hasAll(['id', 'code', 'name', 'billingCycle', 'priceCents', 'currency', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'code', 'name', 'billingCycle', 'priceCents', 'currency', 'isActive', 'updatedAt']) &&
+        data.id is string && data.id == planId && isValidId(data.id) &&
+        data.code is string && data.code.size() <= 40 &&
+        data.name is string && data.name.size() <= 120 &&
+        data.billingCycle is string && data.billingCycle in ['free', 'monthly', 'annual'] &&
+        data.priceCents is number && data.priceCents >= 0 && data.priceCents <= 10000000 &&
+        data.currency is string && data.currency.size() <= 10 &&
+        data.isActive is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDemoActivity(data, logId) {
+      return data.keys().hasAll(['id', 'category', 'action', 'details', 'isDemonstration', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'category', 'action', 'details', 'isDemonstration', 'createdAt']) &&
+        data.id is string && data.id == logId && isValidId(data.id) &&
+        data.category is string && data.category.size() <= 40 &&
+        data.action is string && data.action.size() <= 120 &&
+        data.details is string && data.details.size() <= 400 &&
+        data.isDemonstration is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMetaSentinel(data) {
+      return data.keys().hasAll(['seeded', 'seededBy', 'updatedAt']) &&
+        data.keys().hasOnly(['seeded', 'seededBy', 'updatedAt']) &&
+        data.seeded is bool &&
+        data.seededBy is string && data.seededBy.size() <= 128 &&
+        data.updatedAt is timestamp;
+    }
+
+    // 4. Admins collection (read-only to owner/admin; managed outside client SDK)
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list, write: if false;
+    }
+
+    // 5. Private User Accounts & Subcollections (strict PII isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isVerifiedUser() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidUserAccount(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'fullName', 'photoURL', 'updatedAt'])) ||
+          isAdmin()
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /business_profile/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+        allow create: if isValidId(userId) && isValidId(docId) && isOwner(userId) &&
+          isValidBusinessProfile(incoming(), userId) &&
+          incoming().updatedAt == request.time &&
+          (!('createdAt' in incoming()) || incoming().createdAt == request.time);
+        allow update: if isValidId(userId) && isValidId(docId) &&
+          isValidBusinessProfile(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().updatedAt == request.time &&
+          (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
+          (
+            (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'companyName', 'businessCategory', 'industry', 'products',
+              'services', 'description', 'targetCustomers', 'preferredReferrals',
+              'geographicServiceArea', 'updatedAt'
+            ])) ||
+            isAdmin()
+          );
+        allow delete: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /match_queue/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+        allow create: if isValidId(userId) && isValidId(docId) && isOwner(userId) &&
+          isValidMatchQueue(incoming(), userId) &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId) &&
+          isValidMatchQueue(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().updatedAt == request.time &&
+          (
+            (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+              'portalId', 'customKeywords', 'completedUrls', 'sentNames', 'updatedAt'
+            ])) ||
+            isAdmin()
+          );
+        allow delete: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /activity_logs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+        allow create: if isValidId(userId) && isValidId(logId) && isOwner(userId) &&
+          isValidUserActivityLog(incoming(), userId) &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(logId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // 6. Demonstration Catalog Collections (public read, admin write)
+    match /demo_directories/{dirId} {
+      allow get: if isValidId(dirId);
+      allow list: if existing().isDemonstration == true || isAdmin();
+      allow create: if isValidId(dirId) && isAdmin() &&
+        isValidDemoDirectory(incoming(), dirId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(dirId) && isAdmin() &&
+        isValidDemoDirectory(incoming(), dirId) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'sourceType', 'description', 'baseUrl', 'isDemonstration', 'profileCount', 'updatedAt'
+        ]);
+      allow delete: if isValidId(dirId) && isAdmin();
+    }
+
+    match /demo_profiles/{profileId} {
+      allow get: if isValidId(profileId);
+      allow list: if existing().isDemonstration == true || isAdmin();
+      allow create: if isValidId(profileId) && isAdmin() &&
+        isValidDemoProfile(incoming(), profileId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(profileId) && isAdmin() &&
+        isValidDemoProfile(incoming(), profileId) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'sourceId', 'memberName', 'companyName', 'roleTitle', 'businessCategory',
+          'industry', 'location', 'description', 'targetCustomers', 'referralNeeds',
+          'isDemonstration', 'updatedAt'
+        ]);
+      allow delete: if isValidId(profileId) && isAdmin();
+    }
+
+    match /demo_plans/{planId} {
+      allow get: if isValidId(planId);
+      allow list: if existing().isActive == true || isAdmin();
+      allow create: if isValidId(planId) && isAdmin() &&
+        isValidDemoPlan(incoming(), planId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(planId) && isAdmin() &&
+        isValidDemoPlan(incoming(), planId) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'code', 'name', 'billingCycle', 'priceCents', 'currency', 'isActive', 'updatedAt'
+        ]);
+      allow delete: if isValidId(planId) && isAdmin();
+    }
+
+    match /demo_activity/{logId} {
+      allow get: if isValidId(logId) && isSignedIn();
+      allow list: if isSignedIn() && (existing().isDemonstration == true || isAdmin());
+      allow create: if isValidId(logId) && isAdmin() &&
+        isValidDemoActivity(incoming(), logId) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    match /meta/{docId} {
+      allow get: if isValidId(docId) && isSignedIn();
+      allow list: if false;
+      allow create, update: if isValidId(docId) && isAdmin() &&
+        isValidMetaSentinel(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

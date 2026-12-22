@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
   Circle,
   ClipboardPaste,
+  Cloud,
+  CloudOff,
   Copy,
+  Database,
   ExternalLink,
   Plus,
   RotateCcw,
@@ -30,6 +33,15 @@ import {
   openNativeBrowser,
   returnToNativeBrowser,
 } from '../lib/nativeAndroid.ts';
+import { useFirebase } from './FirebaseContext.tsx';
+import {
+  loadCloudBusinessProfile,
+  loadCloudMatchQueue,
+  loadDemoCatalogCounts,
+  logUserCloudActivity,
+  saveCloudBusinessProfile,
+  saveCloudMatchQueue,
+} from '../lib/firestoreStore.ts';
 
 export interface CapturedScreenPayload {
   url: string;
@@ -149,11 +161,122 @@ export function GuidedMatchPanel(props: GuidedMatchPanelProps) {
   const [minScore, setMinScore] = useState<number>(0);
 
   const isNativeAndroid = isNativeAndroidBrowser();
+  const { authReady, firebaseUser, isCloudAdmin, signInWithGoogle, signOutCloud, seedDemoData } =
+    useFirebase();
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const [cloudSyncedAt, setCloudSyncedAt] = useState<string | null>(null);
+  const [demoCounts, setDemoCounts] = useState<{
+    directories: number;
+    profiles: number;
+    plans: number;
+    activity: number;
+  } | null>(null);
+  const lastSavedCloudJsonRef = useRef<string>('');
+  const hydratedUidRef = useRef<string | null>(null);
 
   // Persist URL checklist progress, custom keywords, and sent status locally
   useEffect(() => {
     saveQueueState({ portalId, customKeywords, completedUrls, sentNames });
   }, [portalId, customKeywords, completedUrls, sentNames]);
+
+  // One-time load from Cloud Firestore when user signs in with Google
+  useEffect(() => {
+    if (!authReady || !firebaseUser?.emailVerified) {
+      hydratedUidRef.current = null;
+      return;
+    }
+    const uid = firebaseUser.uid;
+    if (hydratedUidRef.current === uid) return;
+    hydratedUidRef.current = uid;
+
+    void (async () => {
+      try {
+        const [cloudProfile, cloudQueue, counts] = await Promise.all([
+          loadCloudBusinessProfile(uid),
+          loadCloudMatchQueue(uid),
+          loadDemoCatalogCounts(),
+        ]);
+        if (cloudProfile && (cloudProfile.companyName || cloudProfile.preferredReferrals)) {
+          onUpdateLocalProfile(cloudProfile);
+        }
+        if (cloudQueue) {
+          setPortalId(cloudQueue.portalId);
+          setCustomKeywords((prev) => Array.from(new Set([...cloudQueue.customKeywords, ...prev])));
+          setCompletedUrls((prev) => Array.from(new Set([...cloudQueue.completedUrls, ...prev])));
+          setSentNames((prev) => Array.from(new Set([...cloudQueue.sentNames, ...prev])));
+          lastSavedCloudJsonRef.current = JSON.stringify(cloudQueue);
+        }
+        setDemoCounts({
+          directories: counts.directories,
+          profiles: counts.profiles,
+          plans: counts.plans,
+          activity: counts.activities.length,
+        });
+        setCloudSyncedAt('Synced');
+      } catch {
+        setCloudSyncedAt(null);
+      }
+    })();
+  }, [authReady, firebaseUser, onUpdateLocalProfile]);
+
+  // Debounced cloud sync of Match Queue checklist (>= 1.5s, skips no-op writes)
+  useEffect(() => {
+    if (!authReady || !firebaseUser?.emailVerified) return;
+    const payload = { portalId, customKeywords, completedUrls, sentNames };
+    const serialized = JSON.stringify(payload);
+    if (serialized === lastSavedCloudJsonRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      void saveCloudMatchQueue(firebaseUser.uid, payload)
+        .then(() => {
+          lastSavedCloudJsonRef.current = serialized;
+          setCloudSyncedAt('Synced');
+        })
+        .catch(() => {
+          // Keep local state working smoothly if offline or rate-limited
+        });
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [authReady, firebaseUser, portalId, customKeywords, completedUrls, sentNames]);
+
+  const handleCloudSignIn = async () => {
+    setCloudBusy(true);
+    try {
+      await signInWithGoogle();
+      onNotify('Signed in — syncing your profile & checklist to Cloud Firestore.');
+    } catch (err) {
+      onNotify(
+        err instanceof Error && err.message.includes('popup')
+          ? 'Google sign-in popup was closed or blocked (use Chrome/web browser if inside Android WebView).'
+          : 'Could not sign in with Google right now.',
+      );
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleSeedDemoData = async () => {
+    setCloudBusy(true);
+    try {
+      const res = await seedDemoData();
+      const counts = await loadDemoCatalogCounts();
+      setDemoCounts({
+        directories: counts.directories,
+        profiles: counts.profiles,
+        plans: counts.plans,
+        activity: counts.activities.length,
+      });
+      if (res.seeded) {
+        onNotify(`Seeded ${res.count} demo records & activity logs to Firestore.`);
+      } else {
+        onNotify('Demo data is already seeded in Firestore.');
+      }
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Could not seed demo data.');
+    } finally {
+      setCloudBusy(false);
+    }
+  };
 
   const keywords = useMemo(() => {
     const extracted = extractTargetKeywords(businessProfile);
@@ -252,18 +375,39 @@ export function GuidedMatchPanel(props: GuidedMatchPanelProps) {
         parsed.geographicServiceArea || businessProfile?.geographicServiceArea || '',
     };
     onUpdateLocalProfile(merged);
+    if (firebaseUser?.emailVerified) {
+      setSavingProfile(true);
+      try {
+        await saveCloudBusinessProfile(firebaseUser.uid, merged);
+        await logUserCloudActivity(
+          firebaseUser.uid,
+          'profile',
+          'Profile imported',
+          `Saved ${merged.companyName || 'business profile'} to Cloud Firestore.`,
+        );
+        setCloudSyncedAt('Synced');
+      } catch {
+        // Non-blocking fallback to localStorage / account API
+      } finally {
+        setSavingProfile(false);
+      }
+    }
     if (isSignedIn) {
       setSavingProfile(true);
       try {
         await onSaveProfileToAccount(merged);
         onNotify('Profile saved & search URL checklist built.');
       } catch {
-        onNotify('URL checklist built locally (account sync failed).');
+        onNotify('Profile saved to Cloud/device (server session sync skipped).');
       } finally {
         setSavingProfile(false);
       }
     } else {
-      onNotify('Profile loaded & search URL checklist built.');
+      onNotify(
+        firebaseUser?.emailVerified
+          ? 'Profile saved to Cloud Firestore & URL checklist built.'
+          : 'Profile loaded locally & URL checklist built.',
+      );
     }
     setProfileImportText('');
     setShowProfileImport(false);
@@ -343,6 +487,67 @@ export function GuidedMatchPanel(props: GuidedMatchPanelProps) {
 
   return (
     <div className="flex flex-1 flex-col overflow-y-auto p-3.5 space-y-3.5">
+      {/* CLOUD DATABASE STATUS & ONE-TIME DEMO SEED */}
+      <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] dark:border-slate-800 dark:bg-slate-900/60">
+        {firebaseUser?.emailVerified ? (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
+                <Cloud className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate font-semibold">
+                  Cloud DB {cloudSyncedAt || 'connected'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void signOutCloud()}
+                className="shrink-0 text-[10px] font-medium text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+              >
+                Sign out
+              </button>
+            </div>
+            <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400">
+              <span className="truncate">{firebaseUser.email}</span>
+              {demoCounts && (
+                <span className="shrink-0 font-mono">
+                  {demoCounts.directories}d · {demoCounts.profiles}p · {demoCounts.activity}a
+                </span>
+              )}
+            </div>
+            {isCloudAdmin && (
+              <button
+                type="button"
+                disabled={cloudBusy}
+                onClick={() => void handleSeedDemoData()}
+                className="mt-1 inline-flex w-full items-center justify-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300"
+              >
+                <Database className="h-3 w-3" />
+                {cloudBusy
+                  ? 'Seeding…'
+                  : demoCounts && demoCounts.profiles > 0
+                    ? 'Demo Data Seeded in Firestore'
+                    : 'Seed Demo Directories & Activity to DB'}
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5 text-slate-500 dark:text-slate-400">
+              <CloudOff className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Saved on device only</span>
+            </div>
+            <button
+              type="button"
+              disabled={cloudBusy}
+              onClick={() => void handleCloudSignIn()}
+              className="shrink-0 rounded-md bg-slate-900 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900"
+            >
+              {cloudBusy ? 'Opening…' : 'Sync with Google'}
+            </button>
+          </div>
+        )}
+      </div>
+
       {/* HOW TO USE — Live 3-step checklist with strike-through */}
       {showGuide ? (
         <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-3 dark:border-blue-900/40 dark:bg-blue-950/25">

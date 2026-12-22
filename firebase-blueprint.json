@@ -1,0 +1,182 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "fullName", "createdAt", "updatedAt"]
+    },
+    "BusinessProfileDoc": {
+      "title": "BusinessProfileDoc",
+      "description": "User-owned business profile used to build Match Queue keywords and intro drafts.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "businessCategory": { "type": "string", "maxLength": 160 },
+        "industry": { "type": "string", "maxLength": 160 },
+        "products": { "type": "string", "maxLength": 800 },
+        "services": { "type": "string", "maxLength": 800 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "targetCustomers": { "type": "string", "maxLength": 800 },
+        "preferredReferrals": { "type": "string", "maxLength": 800 },
+        "geographicServiceArea": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "companyName", "updatedAt"]
+    },
+    "MatchQueueDoc": {
+      "title": "MatchQueueDoc",
+      "description": "Synced 3-step Match Queue checklist state for a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "portalId": { "type": "string", "enum": ["bni_connect", "linkedin", "instagram", "web"] },
+        "customKeywords": { "type": "array", "description": "Max 50 custom keywords." },
+        "completedUrls": { "type": "array", "description": "Max 100 completed search URLs." },
+        "sentNames": { "type": "array", "description": "Max 200 sent member name keys." },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "portalId", "customKeywords", "completedUrls", "sentNames", "updatedAt"]
+    },
+    "UserActivityLog": {
+      "title": "UserActivityLog",
+      "description": "Immutable activity log entry owned by a single user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["profile", "queue", "capture", "outreach", "system"] },
+        "action": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "category", "action", "details", "createdAt"]
+    },
+    "DemoDirectory": {
+      "title": "DemoDirectory",
+      "description": "Public demonstration networking directory catalog entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 160 },
+        "sourceType": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 500 },
+        "baseUrl": { "type": "string", "maxLength": 300 },
+        "isDemonstration": { "type": "boolean" },
+        "profileCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "sourceType", "description", "baseUrl", "isDemonstration", "profileCount", "updatedAt"]
+    },
+    "DemoMemberProfile": {
+      "title": "DemoMemberProfile",
+      "description": "Fictional demonstration business member profile for testing matching.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sourceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberName": { "type": "string", "maxLength": 120 },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "roleTitle": { "type": "string", "maxLength": 120 },
+        "businessCategory": { "type": "string", "maxLength": 160 },
+        "industry": { "type": "string", "maxLength": 160 },
+        "location": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 800 },
+        "targetCustomers": { "type": "string", "maxLength": 400 },
+        "referralNeeds": { "type": "string", "maxLength": 400 },
+        "isDemonstration": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "sourceId", "memberName", "companyName", "businessCategory", "location", "isDemonstration", "updatedAt"]
+    },
+    "DemoSubscriptionPlan": {
+      "title": "DemoSubscriptionPlan",
+      "description": "Public demonstration subscription plan tier.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "maxLength": 40 },
+        "name": { "type": "string", "maxLength": 120 },
+        "billingCycle": { "type": "string", "enum": ["free", "monthly", "annual"] },
+        "priceCents": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "name", "billingCycle", "priceCents", "currency", "isActive", "updatedAt"]
+    },
+    "DemoActivityLog": {
+      "title": "DemoActivityLog",
+      "description": "Demonstration platform activity log seeded by admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 400 },
+        "isDemonstration": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "category", "action", "details", "isDemonstration", "createdAt"]
+    },
+    "MetaSentinel": {
+      "title": "MetaSentinel",
+      "description": "Sentinel flag tracking one-time demo seeding.",
+      "type": "object",
+      "properties": {
+        "seeded": { "type": "boolean" },
+        "seededBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seeded", "seededBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account records isolated per authenticated UID."
+    },
+    "/users/{userId}/business_profile/{docId}": {
+      "schema": { "$ref": "#/entities/BusinessProfileDoc" },
+      "description": "User's private business profile for Match Queue keyword generation."
+    },
+    "/users/{userId}/match_queue/{docId}": {
+      "schema": { "$ref": "#/entities/MatchQueueDoc" },
+      "description": "User's synced 3-step URL checklist and sent status."
+    },
+    "/users/{userId}/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/UserActivityLog" },
+      "description": "Immutable activity history owned by the user."
+    },
+    "/demo_directories/{dirId}": {
+      "schema": { "$ref": "#/entities/DemoDirectory" },
+      "description": "Demonstration networking directories catalog."
+    },
+    "/demo_profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/DemoMemberProfile" },
+      "description": "Fictional demonstration member profiles."
+    },
+    "/demo_plans/{planId}": {
+      "schema": { "$ref": "#/entities/DemoSubscriptionPlan" },
+      "description": "Subscription plans catalog."
+    },
+    "/demo_activity/{logId}": {
+      "schema": { "$ref": "#/entities/DemoActivityLog" },
+      "description": "Demonstration platform activity logs."
+    },
+    "/meta/{docId}": {
+      "schema": { "$ref": "#/entities/MetaSentinel" },
+      "description": "One-time seed sentinel documents."
+    }
+  }
+}
